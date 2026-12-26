@@ -193,6 +193,15 @@ public partial class App : System.Windows.Application
         };
         menu.Items.Add(_manualPhoneMenuItem);
 
+        var physical = new System.Windows.Forms.ToolStripMenuItem("在物理屏幕上启用手势");
+        menu.Opening += (_, _) =>
+        {
+            physical.Enabled = _controller?.Config.Gestures == true;
+            physical.Checked = _controller?.Config.PhysicalGestures == true;
+        };
+        physical.Click += (_, _) => _controller?.SetPhysicalGesturesEnabled(!physical.Checked);
+        menu.Items.Add(physical);
+
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
 
         var exitItem = new System.Windows.Forms.ToolStripMenuItem("退出 SnugWin（先还原窗口）");

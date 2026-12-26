@@ -176,6 +176,8 @@ public partial class SettingsWindow : Window
             PhoneScreenCheck.IsChecked = cfg.PhoneScreen;
             AutoStartCheck.IsChecked = _controller.IsAutoStartEnabled;
             GesturesCheck.IsChecked = cfg.Gestures;
+            PhysicalGesturesCheck.IsChecked = cfg.PhysicalGestures;
+            PhysicalGesturesCheck.IsEnabled = cfg.Gestures;
             GestureScrollCheck.IsChecked = cfg.GestureScroll;
             GestureRightClickCheck.IsChecked = cfg.GestureLongPressRightClick;
             CopyAfterSelectionCheck.IsChecked = cfg.CopyAfterSelection;
@@ -291,6 +293,11 @@ public partial class SettingsWindow : Window
             System.Windows.MessageBox.Show($"设置开机自启动失败：{ex.Message}", "SnugWin", MessageBoxButton.OK, MessageBoxImage.Warning);
             Refresh();
         }
+    }
+
+    private void OnPhysicalGesturesChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_suppressEvents) _controller.SetPhysicalGesturesEnabled(PhysicalGesturesCheck.IsChecked == true);
     }
 
     private void OnGesturesChanged(object sender, RoutedEventArgs e)

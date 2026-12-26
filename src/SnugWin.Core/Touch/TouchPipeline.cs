@@ -135,7 +135,7 @@ public sealed class TouchPipeline
     private TouchResponse Translate(TouchInput input, IReadOnlyList<TouchRegion> regions, TouchOptions options)
     {
         if (input.Kind == TouchInputKind.Press)
-            _pressed = regions.FirstOrDefault(r => r.Frame.Contains(input.Location));
+            _pressed = regions.FirstOrDefault(r => r.Contains(input.Location));
         return _translator.Handle(input, _pressed, options);
     }
 

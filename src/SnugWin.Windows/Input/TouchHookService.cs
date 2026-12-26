@@ -110,31 +110,12 @@ public sealed class TouchHookService : IDisposable
 
     public void SetActiveSource(int sourceIndex)
     {
-        bool changed = false;
-        bool coasting = false;
-        double? deadline = null;
         lock (_gate)
         {
             int next = sourceIndex >= 0 && sourceIndex < _normalizerFactories.Count ? sourceIndex : 0;
-            if (next == _activeSource)
-                return;
+            if (next == _activeSource) return;
             _activeSource = next;
-            _pipeline.Reset();
-            _echoes.Reset();
-            _injectedLeftDown = false;
-            _injectedLeftDownPoint = default;
-            _injectedLeftDownTickMs = 0;
-            _heldPressPoint = default;
-            _heldPressIsRight = false;
-            _passthroughBrowserChrome = false;
-            coasting = _pipeline.IsCoasting;
-            deadline = _pipeline.Deadline;
-            changed = true;
-        }
-        if (changed)
-        {
-            UpdateCoastTimer(coasting);
-            UpdateDeadlineTimer(deadline);
+            ResetInput();
         }
     }
 
@@ -169,29 +150,52 @@ public sealed class TouchHookService : IDisposable
         return activeSource;
     }
 
+    private int _generation;
+    private bool _localDrag;
+    private bool _remoteDrag;
+    private bool _replayedDrag;
+    private bool _dragQueued;
+
+    // Called under _gate. Keep the button-up behind any drag already executing on the replay thread.
+    private void ResetInput()
+    {
+        Interlocked.Increment(ref _generation);
+        _pipeline.Reset();
+        _echoes.Reset();
+        _crossDeskMarkerObserved = false;
+        _dragQueued = _localDrag = _remoteDrag = _injectedLeftDown = false;
+        _injectedLeftDownPoint = _heldPressPoint = default;
+        _injectedLeftDownTickMs = 0;
+        _heldPressIsRight = _passthroughBrowserChrome = false;
+        _clickDiagCount = _activeDiagClickNo = 0;
+        Interlocked.Exchange(ref _replayDiagCount, 0);
+        UpdateCoastTimer(false);
+        UpdateDeadlineTimer(null);
+        _replayQueue?.TryAdd(ReleaseDrag);
+    }
+
+    private void ReleaseDrag()
+    {
+        if (!_replayedDrag) return;
+        _replayedDrag = false;
+        var up = new Win32.INPUT { type = Win32.INPUT_MOUSE };
+        up.U.mi.dwFlags = Win32.MOUSEEVENTF_LEFTUP;
+        up.U.mi.dwExtraInfo = ReplayEchoTracker.FallbackReplayMarker;
+        Win32.SendInput(1, [up], Marshal.SizeOf<Win32.INPUT>());
+    }
+
     public void ConnectionEnded()
     {
-        bool coasting;
-        double? deadline;
         lock (_gate)
         {
-            _pipeline.Reset();
-            _echoes.Reset();
-            _injectedLeftDown = false;
-            _injectedLeftDownPoint = default;
-            _injectedLeftDownTickMs = 0;
-            _heldPressPoint = default;
-            _heldPressIsRight = false;
-            _passthroughBrowserChrome = false;
-            _clickDiagCount = 0;
-            _activeDiagClickNo = 0;
-            Interlocked.Exchange(ref _replayDiagCount, 0);
-            coasting = _pipeline.IsCoasting;
-            deadline = _pipeline.Deadline;
+            _regions = _regions.Where(r => !r.Physical).ToArray();
+            ResetInput();
         }
-        UpdateCoastTimer(coasting);
-        UpdateDeadlineTimer(deadline);
     }
+
+    internal static bool AcceptInput(bool injected, bool requireInjected, TouchRegion? hit,
+        bool localDrag, bool remoteDrag) =>
+        injected || (!requireInjected && !remoteDrag && (localDrag || hit is { Physical: false }));
 
     public bool SetRegion(TouchRegion? region) =>
         SetRegions(region is null ? Array.Empty<TouchRegion>() : [region]);
@@ -201,20 +205,10 @@ public sealed class TouchHookService : IDisposable
         bool empty;
         lock (_gate)
         {
-            _regions = regions ?? Array.Empty<TouchRegion>();
-            empty = _regions.Count == 0;
-            if (empty)
-            {
-                _pipeline.Reset();
-                _echoes.Reset();
-                _injectedLeftDown = false;
-                _heldPressPoint = default;
-                _heldPressIsRight = false;
-                _passthroughBrowserChrome = false;
-                _clickDiagCount = 0;
-                _activeDiagClickNo = 0;
-                Interlocked.Exchange(ref _replayDiagCount, 0);
-            }
+            empty = regions.Count == 0;
+            if ((empty && _regions.Count != 0) || _regions.Any(r => r.Physical && !regions.Contains(r)))
+                ResetInput();
+            _regions = regions;
         }
 
         if (empty)
@@ -377,14 +371,17 @@ public sealed class TouchHookService : IDisposable
                 return Win32.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
 
             bool injected = (info.flags & Win32.LLMHF_INJECTED) != 0;
-            bool inRegion = _regions.Any(r => r.Frame.Contains(currentPoint));
+            var hit = _regions.FirstOrDefault(r => r.Contains(currentPoint));
+            bool inRegion = hit is not null;
+            if (!injected && !_localDrag && msg != Win32.WM_LBUTTONDOWN && _regions.Any(r => r.Physical))
+                return Win32.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
             if (!_loggedFirstFlag && msg == Win32.WM_LBUTTONDOWN && inRegion)
             {
                 _loggedFirstFlag = true;
                 Log.Info($"触控屏首次按下事件 flags=0x{info.flags:X} (injected={injected}) extra=0x{info.dwExtraInfo:X}");
             }
 
-            if (_requireInjectedFlag && !injected)
+            if (!AcceptInput(injected, _requireInjectedFlag, hit, _localDrag, _remoteDrag))
                 return Win32.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
 
             if (injected && inRegion)
@@ -400,6 +397,8 @@ public sealed class TouchHookService : IDisposable
 
             if (msg == Win32.WM_LBUTTONDOWN)
             {
+                _localDrag = !injected;
+                _remoteDrag = injected;
                 _injectedLeftDown = true;
                 _injectedLeftDownPoint = currentPoint;
                 _injectedLeftDownTickMs = Environment.TickCount64;
@@ -407,7 +406,7 @@ public sealed class TouchHookService : IDisposable
             }
             else if (msg == Win32.WM_LBUTTONUP)
             {
-                _injectedLeftDown = false;
+                _localDrag = _remoteDrag = _injectedLeftDown = false;
                 diagDownDurationMs = _injectedLeftDownTickMs > 0
                     ? Environment.TickCount64 - _injectedLeftDownTickMs
                     : null;
@@ -451,11 +450,10 @@ public sealed class TouchHookService : IDisposable
                     _activeDiagClickNo = 0;
                 }
 
-                var hitRegion = _regions.FirstOrDefault(r => r.Frame.Contains(currentPoint));
-                if (hitRegion is not null)
+                if (hit is not null)
                 {
                     bool isBrowserChrome = false;
-                    bool onBubble = IsSelectionBubbleAt(currentPoint, out isBrowserChrome, hitRegion.Scale);
+                    bool onBubble = IsSelectionBubbleAt(currentPoint, out isBrowserChrome, hit.Scale);
                     dismissSelectionBubble = !onBubble;
                     _passthroughBrowserChrome = onBubble || isBrowserChrome;
                 }
@@ -515,6 +513,14 @@ public sealed class TouchHookService : IDisposable
             }
             coasting = _pipeline.IsCoasting;
             deadline = _pipeline.Deadline;
+            if (evKind == PointerEventKind.LeftUp && _dragQueued)
+            {
+                // A fast release can reach the hook before the queued press reaches Windows.
+                _dragQueued = false;
+                if (_replayQueue?.TryAdd(ReleaseDrag) == true)
+                    step = step with { PassOriginal = false };
+            }
+            EnqueueCommands(commandsToRun, evKind, pressOrigin, heldIsRight, effectivePoint);
             if (diagClickNo > 0)
                 diagHit = DescribePointWindow(info.pt);
         }
@@ -532,7 +538,6 @@ public sealed class TouchHookService : IDisposable
         if (dismissSelectionBubble)
             SelectionDismissed?.Invoke();
 
-        EnqueueCommands(commandsToRun, evKind, pressOrigin, heldIsRight, effectivePoint);
         UpdateCoastTimer(coasting);
         UpdateDeadlineTimer(deadline);
 
@@ -551,17 +556,25 @@ public sealed class TouchHookService : IDisposable
         if (commands is not { Count: > 0 }) return;
         var q = _replayQueue;
         if (q is null || q.IsAddingCompleted) return;
-        q.TryAdd(() =>
+        int generation = _generation;
+        bool queued = q.TryAdd(() =>
         {
+            if (generation != Volatile.Read(ref _generation)) return;
             bool hasPress = false;
             foreach (var (cmd, region) in commands)
             {
                 if (hasPress && cmd is TouchCommand.ReplayCurrent)
                     Thread.Sleep(currentKind is PointerEventKind.LeftUp or PointerEventKind.RightUp ? 10 : 4);
                 ExecuteCommand(cmd, currentKind, pressOrigin, heldIsRight, currentPoint, region);
-                if (cmd is TouchCommand.ReplayPress) hasPress = true;
+                if (cmd is TouchCommand.ReplayPress)
+                {
+                    hasPress = true;
+                    _replayedDrag = currentKind == PointerEventKind.LeftDrag;
+                }
             }
         });
+        if (queued && currentKind == PointerEventKind.LeftDrag && commands.Any(c => c.Command is TouchCommand.ReplayPress))
+            _dragQueued = true;
     }
 
     private void ExecuteCommand(
@@ -684,10 +697,9 @@ public sealed class TouchHookService : IDisposable
         {
             step = _pipeline.MomentumFrame();
             stillCoasting = _pipeline.IsCoasting;
+            if (step is { } s)
+                EnqueueCommands([(new TouchCommand.Scroll(s), null)], PointerEventKind.Move, default, false, default);
         }
-
-        if (step is { } s)
-            SendScroll(s);
 
         if (!stillCoasting)
             UpdateCoastTimer(false);
@@ -727,9 +739,9 @@ public sealed class TouchHookService : IDisposable
             }
             coasting = _pipeline.IsCoasting;
             nextDeadline = _pipeline.Deadline;
+            EnqueueCommands(commandsToRun, PointerEventKind.Move, default, heldIsRight: false, default);
         }
 
-        EnqueueCommands(commandsToRun, PointerEventKind.Move, default, heldIsRight: false, default);
         UpdateCoastTimer(coasting);
         UpdateDeadlineTimer(nextDeadline);
     }
@@ -889,7 +901,7 @@ public sealed class TouchHookService : IDisposable
         Win32.SendInput((uint)arr.Length, arr, Marshal.SizeOf<Win32.INPUT>());
     }
 
-    public void Dispose() => Stop();
+    public void Dispose() => SetRegions([]);
 }
 
 internal sealed class ReplayEchoTracker

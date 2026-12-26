@@ -29,8 +29,11 @@ public sealed record CloseButton(RectD Frame, ulong WindowHandle, RectD WindowFr
     }
 }
 
-public sealed record TouchRegion(RectD Frame, double Scale, CloseButton? CloseButton = null)
+public sealed record TouchRegion(RectD Frame, double Scale, CloseButton? CloseButton = null, bool Physical = false)
 {
+    public bool Contains(PointD point) => point.X >= Frame.MinX && point.X < Frame.MaxX
+        && point.Y >= Frame.MinY && point.Y < Frame.MaxY;
+
     public static TouchRegion ForPhoneScreen(RectD bounds, CloseButton? closeButton = null) =>
         new(bounds, ScreenFit.Scale(bounds.Width), closeButton);
 }

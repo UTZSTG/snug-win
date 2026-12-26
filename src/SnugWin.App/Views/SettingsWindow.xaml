@@ -479,10 +479,19 @@
 
                             <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="0,0,0,14"/>
 
+                            <CheckBox x:Name="PhysicalGesturesCheck" Style="{StaticResource ToggleSwitchCheckBox}"
+                                      Checked="OnPhysicalGesturesChanged" Unchecked="OnPhysicalGesturesChanged" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="在物理屏幕上启用手势" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                    <TextBlock Text="仅远控连接期间处理注入事件，本机鼠标直通。用鼠标远控时请关闭，否则拖动会变成滚动。按住半秒再拖动窗口或选字请用 UU 或非安卓端 CrossDesk。连连控、RustDesk、ToDesk 和安卓端 CrossDesk 不支持此操作。"
+                                               FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </CheckBox>
+
                             <CheckBox x:Name="InjectedOnlyCheck" Style="{StaticResource ToggleSwitchCheckBox}"
                                       Checked="OnInjectedOnlyChanged" Unchecked="OnInjectedOnlyChanged">
                                 <StackPanel>
-                                    <TextBlock Text="仅接管远程注入触控事件" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                    <TextBlock Text="虚拟屏仅接管远程注入触控事件" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                                     <TextBlock Text="保留本机物理鼠标跨入触摸屏时的原生点击与拖拽手感"
                                                FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                 </StackPanel>

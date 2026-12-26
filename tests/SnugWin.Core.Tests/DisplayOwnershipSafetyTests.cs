@@ -18,6 +18,7 @@ public sealed class DisplayOwnershipSafetyTests
         rig.Desktop.Add(Monitor("external"));
         var svc = rig.Service();
         var id = await svc.CreateAsync(Fit);
+        Assert.Equal("external", Assert.Single(svc.OtherDisplays()).DeviceName);
         var moves = new Dictionary<uint, PointD> { [10] = new(100, 0), [id] = new(200, 0) };
         Assert.True(await svc.PlaceDisplaysAsync(moves));
         Assert.Equal(rig.Desktop.Select(m => m.DeviceName).Order(), Assert.Single(rig.Placements).Order());

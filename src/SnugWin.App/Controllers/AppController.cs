@@ -622,7 +622,7 @@ public sealed class AppController : ILogSink
 
     private void SyncTouchRegion()
     {
-        bool allowGestures = _config.Gestures;
+        bool allowGestures = _config.Gestures && !_shuttingDown;
         bool anyWindowPlaced = _desks.Wishes.Any(w =>
             _desks.StateOf(w.Id) is { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready, ListVisible: false });
 
@@ -652,6 +652,15 @@ public sealed class AppController : ILogSink
             var closeBtn = st.ListVisible ? null : st.CloseButton;
             regions.Add(TouchRegion.ForPhoneScreen(bounds, closeBtn));
             sigParts.Add($"{wish.Id}:{bounds.Short}");
+        }
+
+        if (_config.UsePhysicalGestures(_session.IsConnected))
+        {
+            foreach (var display in _displays.OtherDisplays())
+            {
+                regions.Add(new TouchRegion(display.Bounds, 1, Physical: true));
+                sigParts.Add($"physical-{display.DisplayId}:{display.Bounds.Short}");
+            }
         }
 
         string sig = string.Join(";", sigParts);
@@ -983,6 +992,14 @@ public sealed class AppController : ILogSink
     public void SetGesturesEnabled(bool enabled)
     {
         _config = _config with { Gestures = enabled };
+        _configStore.Save(_config);
+        SyncTouchRegion();
+        UiStateChanged?.Invoke();
+    }
+
+    public void SetPhysicalGesturesEnabled(bool enabled)
+    {
+        _config = _config with { PhysicalGestures = enabled };
         _configStore.Save(_config);
         SyncTouchRegion();
         UiStateChanged?.Invoke();
@@ -1374,6 +1391,7 @@ public sealed class AppController : ILogSink
         bool remote = _session.InEpisode || ManualOverride;
         _desks.SetWishes(ScreenPlan.ForController(ScreenPlan.Wishes(_config, FitRemotes, remote), ManualOverride, remote));
         _desks.SetRemote(_session.InEpisode);
+        SyncTouchRegion();
         NotifySummary();
         UiStateChanged?.Invoke();
     }

@@ -22,6 +22,8 @@ public sealed record AppConfig
 
     public bool PhoneScreen { get; init; } = true;
     public bool Gestures { get; init; } = true;
+    public bool PhysicalGestures { get; init; }
+    public bool UsePhysicalGestures(bool connected) => Gestures && PhysicalGestures && connected;
     public bool GestureScroll { get; init; } = true;
     public bool GestureLongPressRightClick { get; init; } = true;
     public bool CopyAfterSelection { get; init; } = true;

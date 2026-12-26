@@ -11,6 +11,49 @@ namespace SnugWin.Core.Tests;
 
 public sealed class TouchPipelineTests
 {
+    [Fact]
+    public void PhysicalGesturesRequireLiveSessionAndBothSwitches()
+    {
+        var config = new SnugWin.Core.Config.AppConfig();
+        Assert.False(config.UsePhysicalGestures(true));
+        config = config with { PhysicalGestures = true };
+        Assert.False(config.UsePhysicalGestures(false));
+        Assert.True(config.UsePhysicalGestures(true));
+        Assert.False((config with { Gestures = false }).UsePhysicalGestures(true));
+    }
+
+    [Fact]
+    public void PhysicalInputIsInjectedOnlyEvenInManualMode()
+    {
+        var physical = Elsewhere with { Physical = true };
+        Assert.False(TouchHookService.AcceptInput(false, false, physical, false, false));
+        Assert.True(TouchHookService.AcceptInput(true, true, physical, false, false));
+        Assert.False(TouchHookService.AcceptInput(false, false, Phone, false, true));
+        Assert.True(TouchHookService.AcceptInput(false, false, Phone, false, false));
+        Assert.True(TouchHookService.AcceptInput(false, false, physical, true, false));
+        Assert.False(TouchHookService.AcceptInput(false, true, Phone, false, false));
+    }
+
+    [Fact]
+    public void CrossingSharedEdgeKeepsPressOriginAndDisconnectClearsScrollAndPendingTap()
+    {
+        var physical = new TouchRegion(new RectD(540, 0, 1920, 1080), 1, Physical: true);
+        TouchRegion[] regions = [Phone, physical];
+        var pipeline = new TouchPipeline();
+        Assert.False(pipeline.Take(Ev(PointerEventKind.LeftDown, 540, 50, 0), 0, regions).PassOriginal);
+        var drag = pipeline.Take(Ev(PointerEventKind.LeftDrag, 480, 50, 0.06), 0, regions);
+        Assert.Equal([ScrollPhase.Began, ScrollPhase.Changed], ScrollPhases(drag));
+        Assert.All(drag.Actions.OfType<TouchAction.Perform>(), action => Assert.Equal(physical, action.Region));
+        pipeline.Reset();
+        Assert.Equal(TouchStep.Pass, pipeline.Take(Ev(PointerEventKind.LeftDrag, 460, 50, 0.08), 0, [Phone]));
+        Assert.False(pipeline.IsCoasting);
+        pipeline.Take(Ev(PointerEventKind.LeftDown, 600, 50, 1), 0, regions);
+        pipeline.Reset();
+        Assert.True(pipeline.Take(Ev(PointerEventKind.LeftUp, 600, 50, 1.1), 0, [Phone]).PassOriginal);
+        Assert.True(pipeline.Take(Ev(PointerEventKind.LeftDown, -10, 50, 2), 0, regions).PassOriginal);
+        Assert.True(pipeline.Take(Ev(PointerEventKind.LeftDrag, 600, 50, 2.1), 0, regions).PassOriginal);
+    }
+
     private static readonly TouchRegion Phone = new(
         new RectD(0, 0, 540, 950),
         1.0,
