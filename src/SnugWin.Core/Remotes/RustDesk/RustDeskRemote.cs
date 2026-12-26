@@ -27,6 +27,7 @@ public static class RustDeskRemote
     /// clamp to 2:1 regardless of top safe-area inset; tablets use full screen (toolbar overlays picture).
     /// </summary>
     public static readonly RemoteViewport Viewport = new(
+        PhoneCutout: 62,
         PhoneLandscape: new ViewportInsets(Horizontal: 2 * 62));
 
     public static readonly RemoteIdentity Identity = new(

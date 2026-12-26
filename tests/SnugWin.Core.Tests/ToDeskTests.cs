@@ -112,7 +112,7 @@ public sealed class ToDeskTests
         Assert.Equal(ScreenDiscovery.Anytime, id.ScreenDiscovery);
         Assert.True(id.OpensOnMainScreen);
         Assert.IsType<DirectTouch>(id.CreateNormalizer());
-        Assert.Equal(new RemoteViewport(PhoneLandscape: new ViewportInsets(Horizontal: 62)), id.Viewport);
+        Assert.Equal(new RemoteViewport(PhoneLandscape: new ViewportInsets(Horizontal: 62), PhoneCutout: 62), id.Viewport);
 
         Assert.True(ToDeskRemote.MatchesSessionExecutable("/Applications/ToDesk.app/Contents/Helpers/ToDesk_Session.app/Contents/MacOS/ToDesk_Session"));
         Assert.True(ToDeskRemote.MatchesSessionExecutable(@"C:\Program Files\ToDesk\ToDesk_Session.exe"));
@@ -133,10 +133,10 @@ public sealed class ToDeskTests
     }
 
     [Fact]
-    public void Viewport_IPhoneAirPortraitClampsToTwo_AndProMaxLandscapeReserves62pt()
+    public void Viewport_IPhoneAirPortraitReservesCutout_AndProMaxLandscapeReserves62pt()
     {
         var iPhoneAir = new PhoneScreenSpecData(1260, 2736, 420);
-        Assert.Equal(2.0, ScreenFit.FromDevice(iPhoneAir, DeviceKind.Phone, ScreenOrientation.Portrait, ToDeskRemote.Viewport).Ratio);
+        Assert.Equal(850.0 / 420, ScreenFit.FromDevice(iPhoneAir, DeviceKind.Phone, ScreenOrientation.Portrait, ToDeskRemote.Viewport).Ratio);
 
         var proMax = new PhoneScreenSpecData(1320, 2868, 440);
         var fit = ScreenFit.FromDevice(proMax, DeviceKind.Phone, ScreenOrientation.Landscape, ToDeskRemote.Viewport);

@@ -36,15 +36,15 @@ public sealed class ScreenFitTests
     }
 
     [Fact]
-    public void Ratio_IsClampedBetweenOneAndTwo()
+    public void Ratio_IsClampedBetweenOneAndThree()
     {
         var fold = ScreenFit.FromDevice(new PhoneScreenSpecData(1856, 2160), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         Assert.Equal(1.0, fold.Ratio);
         Assert.Equal(new SizeD(800, 800), fold.Size(fold.BaseWidth));
 
-        var tall = ScreenFit.FromDevice(new PhoneScreenSpecData(9, 30), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
-        Assert.Equal(2.0, tall.Ratio);
-        Assert.Equal(new SizeD(540, 1080), tall.Size(540));
+        var tall = ScreenFit.FromDevice(new PhoneScreenSpecData(9, 36), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
+        Assert.Equal(3.0, tall.Ratio);
+        Assert.Equal(new SizeD(540, 1620), tall.Size(540));
     }
 
     [Fact]
@@ -187,13 +187,22 @@ public sealed class ScreenFitTests
     }
 
     [Fact]
+    public void LongPhoneCapsWidthAndPreservesPixelBudget()
+    {
+        var fit = new ScreenFit(3.0, 1080);
+        Assert.Equal(720, fit.BaseWidth);
+        Assert.Equal((1440, 4320), fit.PixelSize(fit.BaseWidth));
+        Assert.Equal(1080, new ScreenFit(2.0).Widths[^1]);
+    }
+
+    [Fact]
     public void Viewport_UsesRemoteViewportOrFullScreen()
     {
         var iPhoneAir = new PhoneScreenSpecData(1260, 2736, 420);
         var toolbar = ScreenFit.FromDevice(iPhoneAir, DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         var fullScreen = ScreenFit.FromDevice(iPhoneAir, DeviceKind.Phone, ScreenOrientation.Portrait, RemoteViewport.FullScreen);
         Assert.True(Math.Abs(toolbar.Ratio - 730.0 / 420.0) < 1e-9);
-        Assert.Equal(2.0, fullScreen.Ratio);
+        Assert.Equal(2736.0 / 1260, fullScreen.Ratio);
         Assert.Equal(toolbar.BaseWidth, fullScreen.BaseWidth);
     }
 

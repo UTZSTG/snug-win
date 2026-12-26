@@ -36,6 +36,7 @@ public static class ToDeskRemote
     /// tablets use full screen (toolbar overlays picture; iPad untested upstream).
     /// </summary>
     public static readonly RemoteViewport Viewport = new(
+        PhoneCutout: 62,
         PhoneLandscape: new ViewportInsets(Horizontal: 62));
 
     /// <summary>

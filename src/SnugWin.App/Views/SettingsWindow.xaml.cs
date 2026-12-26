@@ -80,7 +80,7 @@ public partial class SettingsWindow : Window
         string OtherOrientationLabel,
         Visibility OtherOrientationVisibility,
         Visibility FitRemoteVisibility,
-        IReadOnlyList<RemoteIdentity> FitRemoteOptions,
+        IReadOnlyList<FitChoice> FitRemoteOptions,
         string SelectedFitRemote,
         Visibility ResolutionVisibility,
         Visibility MainBadgeVisibility,
@@ -392,7 +392,7 @@ public partial class SettingsWindow : Window
 
     private void RefreshScreensPage(IReadOnlyList<ScreenConfig> screens)
     {
-        var fitOptions = _controller.FitRemotes.All;
+        var fitOptions = _controller.FitRemotes.Choices;
         var rows = new List<ScreenRowItem>(screens.Count);
         foreach (var s in screens)
         {

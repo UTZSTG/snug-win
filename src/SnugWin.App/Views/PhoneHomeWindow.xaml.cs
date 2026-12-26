@@ -1343,7 +1343,7 @@ public partial class PhoneHomeWindow : Window
         }
 
         var current = _controller.FitRemoteOf(cfgScreen);
-        var remotes = _controller.FitRemotes.All;
+        var remotes = _controller.FitRemotes.Choices;
         var rows = new List<FitRemoteItemVm>(remotes.Count);
         for (int i = 0; i < remotes.Count; i++)
         {

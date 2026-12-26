@@ -16,11 +16,11 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
     public const int MaxWidth = 1080;
     public const int Step = 10;
     public const double MinRatio = 1.0;
-    public const double MaxRatio = 2.0;
+    public const double MaxRatio = 3.0;
     public const double MinLandscapeRatio = 0.3;
     public const double MaxLandscapeRatio = 1.0;
 
-    public static readonly SizeD MaxPixels = new(MaxWidth * 2, (int)(MaxWidth * MaxRatio) * 2);
+    public static readonly SizeD MaxPixels = new(2160, 4320);
     public static readonly SizeD LandscapeMaxPixels = new(6144, 3840);
 
     private const double AssumedPoints = 400.0;
@@ -56,9 +56,11 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
             }
         }
         int std = standard ?? MaxWidth;
-        int baseWidth = Math.Clamp(chosen ?? std, std, MaxWidth);
+        int limit = (int)Math.Floor(MaxPixels.Height / 2 / Ratio);
+        int top = Math.Min(MaxWidth, limit - (limit - MinWidth) % Step);
+        int baseWidth = Math.Clamp(chosen ?? std, std, top);
         BaseWidth = baseWidth;
-        var widths = Ladder(baseWidth, MaxWidth);
+        var widths = Ladder(baseWidth, top);
         Widths = widths.Count > 0 ? widths : [baseWidth];
     }
 
@@ -139,8 +141,15 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
         PhoneScreenSpecData device,
         DeviceKind kind,
         ScreenOrientation orientation,
-        RemoteViewport viewport) =>
-        FollowsViewport(device, kind) ? viewport.Insets(kind, orientation) : ViewportInsets.None;
+        RemoteViewport viewport)
+    {
+        if (!FollowsViewport(device, kind)) return ViewportInsets.None;
+        var insets = viewport.Insets(kind, orientation);
+        if (kind != DeviceKind.Phone || orientation != ScreenOrientation.Portrait) return insets;
+        var held = Held(device, kind, orientation);
+        double cutout = Math.Min(viewport.PhoneCutout, Math.Max(0, held.Height - 2 * held.Width));
+        return insets with { Vertical = insets.Vertical + cutout };
+    }
 
     public static SizeD Held(PhoneScreenSpecData device, DeviceKind kind, ScreenOrientation orientation)
     {

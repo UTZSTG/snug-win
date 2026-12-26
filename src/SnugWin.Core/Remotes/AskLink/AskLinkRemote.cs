@@ -25,7 +25,7 @@ public static class AskLinkRemote
     /// <summary>
     /// AskLink viewport (full screen in both orientations; client hides status and navigation bars in-session).
     /// </summary>
-    public static readonly RemoteViewport Viewport = RemoteViewport.FullScreen;
+    public static readonly RemoteViewport Viewport = new(PhoneCutout: 62);
 
     /// <summary>
     /// AskLink enumerates displays once at connection time (PerConnection) and starts on the main display.

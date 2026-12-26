@@ -20,7 +20,8 @@ public readonly record struct RemoteViewport(
     ViewportInsets PhonePortrait = default,
     ViewportInsets PhoneLandscape = default,
     ViewportInsets TabletPortrait = default,
-    ViewportInsets TabletLandscape = default)
+    ViewportInsets TabletLandscape = default,
+    double PhoneCutout = 0)
 {
     public static readonly RemoteViewport FullScreen = default;
 

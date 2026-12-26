@@ -151,7 +151,7 @@ public sealed class AppController : ILogSink
     public bool UsesDefaultResolution(ScreenConfig screen) => ScreenPlan.UsesDefaultResolution(screen, FitRemotes);
     public string ResolutionLabel(ScreenConfig screen) => ScreenPlan.ResolutionLabel(screen, FitRemotes);
     public string SizeText(ScreenConfig screen) => ScreenPlan.SizeText(screen, FitRemotes);
-    public RemoteIdentity FitRemoteOf(ScreenConfig screen) => FitRemotes.RemoteFor(screen);
+    public FitChoice FitRemoteOf(ScreenConfig screen) => FitRemotes.ChoiceFor(screen);
     public string FitRemoteName(ScreenConfig screen) => FitRemoteOf(screen).DisplayName;
 
     public string GetDisplayLabel(uint displayId) =>
@@ -1283,8 +1283,8 @@ public sealed class AppController : ILogSink
     public void SetScreenFitRemote(string screenId, string fitRemoteLogName)
     {
         var current = GetScreenConfig(screenId);
-        var nextRemote = FitRemotes.All.FirstOrDefault(r => string.Equals(r.LogName, fitRemoteLogName, StringComparison.OrdinalIgnoreCase));
-        if (current is null || nextRemote is null || Equals(FitRemotes.RemoteFor(current), nextRemote))
+        var nextRemote = FitRemotes.Choices.FirstOrDefault(r => string.Equals(r.LogName, fitRemoteLogName, StringComparison.OrdinalIgnoreCase));
+        if (current is null || nextRemote is null || Equals(FitRemotes.ChoiceFor(current), nextRemote))
             return;
 
         var updated = current with { FitRemote = nextRemote.LogName };

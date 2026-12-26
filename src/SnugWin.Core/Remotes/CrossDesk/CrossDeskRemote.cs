@@ -36,6 +36,7 @@ public static class CrossDeskRemote
     /// tablets leave 24pt top status bar + 20pt bottom home indicator in both orientations.
     /// </summary>
     public static readonly RemoteViewport Viewport = new(
+        PhoneCutout: 62,
         PhoneLandscape: new ViewportInsets(Horizontal: 2 * 62),
         TabletPortrait: new ViewportInsets(Vertical: 24 + 20),
         TabletLandscape: new ViewportInsets(Vertical: 24 + 20));

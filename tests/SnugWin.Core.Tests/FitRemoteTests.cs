@@ -60,6 +60,11 @@ public sealed class FitRemoteTests
     public void FitRemotes_RemoteFor_UsesExplicitFallbackIndependentOfOrder()
     {
         var screen = new AppConfig().Sanitize().EffectiveScreens()[0];
+        var choices = new FitRemotes([ToolbarRemote], ToolbarRemote);
+        var full = screen with { FitRemote = "full-screen" };
+        Assert.Equal(FitChoice.FullScreen, choices.ChoiceFor(full));
+        Assert.Equal(RemoteViewport.FullScreen, choices.ViewportFor(full));
+        Assert.Equal(ToolbarRemote.Viewport, choices.ViewportFor(screen));
         var reversed = new FitRemotes([FullScreenRemote, ToolbarRemote], ToolbarRemote);
 
         Assert.Equal(ToolbarRemote, reversed.RemoteFor(screen));

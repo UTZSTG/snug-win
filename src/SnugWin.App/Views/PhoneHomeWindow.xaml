@@ -1035,7 +1035,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </Border>
-                    <TextBlock Text="比例贴合所选远控的画面区域，用它连接时黑边最少"
+                    <TextBlock Text="UU 隐藏工具栏后可选「铺满整屏」，否则工具栏会遮挡画面"
                                FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" TextWrapping="Wrap" Margin="4,10,4,0"/>
                 </StackPanel>
             </ScrollViewer>

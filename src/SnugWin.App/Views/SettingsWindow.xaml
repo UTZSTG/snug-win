@@ -766,7 +766,7 @@
                                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
                                                     <TextBlock Text="适配远控" FontSize="12" FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextPrimary}"/>
-                                                    <TextBlock Text="比例贴合其画面区域，黑边最少" FontSize="11"
+                                                    <TextBlock Text="UU 隐藏工具栏后可选铺满整屏" FontSize="11"
                                                                Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
                                                 </StackPanel>
                                                 <ComboBox Grid.Column="1" Style="{StaticResource DarkComboBox}"
