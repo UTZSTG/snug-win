@@ -31,7 +31,7 @@ public static class CrossDeskRemote
 
     /// <summary>
     /// CrossDesk 1.7.8+ viewport insets (in device points):
-    /// portrait phone only leaves top safe area, so >2:1 phones still clamp to 2:1 (no explicit inset);
+    /// Portrait phones reserve up to 62 points of the area beyond 2:1 for the cutout.
     /// landscape phone leaves ~62pt horizontal safe areas on each side;
     /// tablets leave 24pt top status bar + 20pt bottom home indicator in both orientations.
     /// </summary>

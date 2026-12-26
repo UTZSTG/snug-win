@@ -23,8 +23,7 @@ public static class RustDeskRemote
 
     /// <summary>
     /// RustDesk 1.5.3 viewport insets (in device points, CanvasModel.getSize):
-    /// landscape phone leaves ~62pt horizontal safe areas on each side; portrait phones taller than 2:1
-    /// clamp to 2:1 regardless of top safe-area inset; tablets use full screen (toolbar overlays picture).
+    /// Portrait phones reserve up to 62 points of the area beyond 2:1 for the cutout.
     /// </summary>
     public static readonly RemoteViewport Viewport = new(
         PhoneCutout: 62,

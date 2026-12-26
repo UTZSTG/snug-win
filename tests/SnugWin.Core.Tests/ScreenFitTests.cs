@@ -187,6 +187,20 @@ public sealed class ScreenFitTests
     }
 
     [Fact]
+    public void OnlyTallPortraitPhonesReserveCutoutAndFullScreenNeverDoes()
+    {
+        var viewport = new RemoteViewport(PhoneCutout: 62);
+        foreach (var height in new[] { 720, 800, 830, 900, 1200 })
+        {
+            var phone = new PhoneScreenSpecData(400, height, 400);
+            double inset = Math.Clamp(height - 800, 0, 62);
+            Assert.Equal(height - inset, ScreenFit.Area(phone, DeviceKind.Phone, ScreenOrientation.Portrait, viewport).Height);
+            Assert.Equal(height, ScreenFit.Area(phone, DeviceKind.Phone, ScreenOrientation.Portrait, RemoteViewport.FullScreen).Height);
+            Assert.Equal(height, ScreenFit.Area(phone, DeviceKind.Tablet, ScreenOrientation.Portrait, viewport).Height);
+        }
+    }
+
+    [Fact]
     public void LongPhoneCapsWidthAndPreservesPixelBudget()
     {
         var fit = new ScreenFit(3.0, 1080);

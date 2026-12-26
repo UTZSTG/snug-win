@@ -32,7 +32,7 @@ public static class ToDeskRemote
     /// <summary>
     /// ToDesk mobile viewport insets (in device points):
     /// landscape phone reserves 62pt on the Dynamic Island/notch side;
-    /// portrait phone keeps 0pt because phones taller than 2:1 clamp to 2:1 anyway;
+    /// Portrait phones reserve up to 62 points of the area beyond 2:1 for the cutout.
     /// tablets use full screen (toolbar overlays picture; iPad untested upstream).
     /// </summary>
     public static readonly RemoteViewport Viewport = new(

@@ -23,7 +23,7 @@ public static class AskLinkRemote
     public static readonly CaptureSource Capture = new(MainProcess, CaptureAudio.NoSeparateStream);
 
     /// <summary>
-    /// AskLink viewport (full screen in both orientations; client hides status and navigation bars in-session).
+    /// Portrait phones reserve up to 62 points of the area beyond 2:1 for the cutout.
     /// </summary>
     public static readonly RemoteViewport Viewport = new(PhoneCutout: 62);
 
