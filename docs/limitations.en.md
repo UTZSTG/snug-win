@@ -8,6 +8,7 @@ Known limitations and practical workarounds for SnugWin on Windows 10/11, groupe
 
 | Limitation | Details |
 | :--- | :--- |
+| Multi-monitor layout | SnugWin restores relative positions using current display sizes. New virtual displays that block a return or lose their connection move to the far right together. Existing virtual displays and the current primary stay put. Conflicting moves are skipped. Windows keeps its layout if any moved or previously reachable physical display would lose its shared-edge path. Corners and virtual bridges do not count. |
 | Virtual display pipe & elevation required | Depends on the `virtual-display-rs` named pipe (`\\.\pipe\virtualdisplaydriver`, installable in-app under Settings). Uses an elevated `requireAdministrator` manifest for UIPI window control, CCD display changes, and injected touch interception; silent autostart uses Task Scheduler rather than `HKCU\Run` |
 | Unofficial companion | Unaffiliated with NetEase UU Remote, CrossDesk, AskLink, RustDesk, ToDesk, or their developers; upstream updates to remote clients may alter detection or input behavior |
 | No automatic device rotation | When switching between portrait and landscape, add one virtual screen per orientation under Settings → Multi-Screen and switch displays in your remote client |

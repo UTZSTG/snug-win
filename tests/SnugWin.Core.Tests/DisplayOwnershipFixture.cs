@@ -67,6 +67,13 @@ internal sealed class DisplayOwnershipFixture : PhoneDisplayTopology, IVirtualDi
     }
     public override IReadOnlyList<MonitorSnapshot> Active() => ActiveSnapshot?.Invoke() ?? Desktop.ToArray();
     public override IReadOnlyList<uint> LegacyProfileIds() => Profile;
+    public List<string[]> Placements { get; } = [];
+    public override bool Place(IReadOnlyDictionary<string, SnugWin.Windows.Native.Win32.POINT> devicePositions)
+    {
+        Placements.Add(devicePositions.Keys.ToArray());
+        return true;
+    }
+
     public override void RestoreCursorIfStranded() { }
 
     public override string? Attach(CherryMonitor target, int width, int height)

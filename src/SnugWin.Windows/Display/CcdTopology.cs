@@ -95,7 +95,7 @@ internal sealed unsafe record CcdTopology(Win32.DISPLAYCONFIG_PATH_INFO[] Paths,
             srcMode.position = pos;
             changed = true;
         }
-        if (!changed) return false;
+        if (!changed || touchedSources.Count != devicePositions.Count) return false;
 
         bool hasOriginZero = active.Any(p =>
         {

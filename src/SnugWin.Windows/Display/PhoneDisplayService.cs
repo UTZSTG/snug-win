@@ -824,16 +824,21 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         var devicePositions = new Dictionary<string, Win32.POINT>(StringComparer.OrdinalIgnoreCase);
         foreach (var (id, origin) in origins)
         {
-            if (restorableById.TryGetValue(id, out var deviceName))
+            bool physical = restorableById.TryGetValue(id, out var deviceName);
+            if (_ready.TryGetValue(id, out var screen))
             {
-                devicePositions[deviceName] = new Win32.POINT
-                {
-                    X = (int)Math.Round(origin.X),
-                    Y = (int)Math.Round(origin.Y)
-                };
+                if (physical || _topology.Online(screen.Target) is not { } monitor)
+                    return Task.FromResult(false);
+                deviceName = monitor.DeviceName;
             }
+            if (deviceName is null) return Task.FromResult(false);
+            devicePositions[deviceName] = new Win32.POINT
+            {
+                X = (int)Math.Round(origin.X),
+                Y = (int)Math.Round(origin.Y)
+            };
         }
-        return Task.FromResult(devicePositions.Count > 0 && _topology.Place(devicePositions));
+        return Task.FromResult(devicePositions.Count == origins.Count && _topology.Place(devicePositions));
     }
 
     public Task SetModeAsync(uint displayId, DisplayModeInfo mode, bool permanently, CancellationToken ct = default)

@@ -37,7 +37,7 @@
 
 🤝 **立场**：SnugWin 为独立社区项目，与 UU远程、CrossDesk、连连控、RustDesk、ToDesk 均无商业关联。UU远程已将多屏、虚拟屏纳入 VIP，是否开通请依自身需求决定，不必为 SnugWin 专门开通。对接部分为可替换的适配层，欢迎提 PR 接入其他远控或 fork 自行适配，详见[开发](#-开发)。
 
-> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.16.3`）的产品体验、按远控画面区域适配（「适配远控」）、触摸模式打开/存储等附属弹窗自动换档、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、RustDesk 1.5.4+ 日志判在场、触摸 / 桌面双模式架构、双档字号调节、App 资源库最近使用排序与置顶、多屏相对位置善后还原、多屏批量撤屏同刻快照保护及交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）/ RustDesk（自建服务器）/ ToDesk** 原生打造。
+> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.16.4`）的产品体验、按远控画面区域适配（「适配远控」）、触摸模式打开/存储等附属弹窗自动换档、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、RustDesk 1.5.4+ 日志判在场、触摸 / 桌面双模式架构、双档字号调节、App 资源库最近使用排序与置顶、多屏相对位置善后还原、多屏批量撤屏同刻快照保护及交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）/ RustDesk（自建服务器）/ ToDesk** 原生打造。
 
 ---
 
@@ -255,6 +255,8 @@ dotnet publish src\SnugWin.App\SnugWin.App.csproj -c Release -r win-x64 --self-c
 ---
 
 ## 🙏 致谢
+
+感谢 yupeng 提交上游 [PR #94](https://github.com/zephyr4123/snug/pull/94)，修复多屏加撤虚拟屏时鼠标无法到达外接屏的问题。
 
 首先，谨向 **[网易 UU远程](https://uuyc.163.com/)** 致以诚挚的敬意——稳定低延迟的免费远程控制能力让移动端随时高效使用桌面主机成为可能。
 

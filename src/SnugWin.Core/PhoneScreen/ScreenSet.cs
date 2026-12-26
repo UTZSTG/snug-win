@@ -10,24 +10,26 @@ public sealed record DisplayDrift(
     IReadOnlyDictionary<uint, PointD> Moves,
     IReadOnlyList<uint> Yielded)
 {
+    public IReadOnlyList<uint> Stranded { get; init; } = [];
     public static readonly DisplayDrift Empty = new(
         new Dictionary<uint, PointD>(),
         Array.Empty<uint>());
 }
 
 /// <summary>
-/// Pure relative display layout restoration and window-following math ported from upstream v2.14.1.
+/// Pure relative display layout restoration and window-following math ported from upstream v2.16.4.
 /// </summary>
 public static class ScreenSet
 {
     /// <summary>
     /// Computes which non-Snug displays drifted out of their relative layout and should move back,
-    /// skipping any move that would overlap another display or an active Snug display.
+    /// skipping any move that would overlap another display or a fixed Snug display.
     /// </summary>
     public static DisplayDrift Drift(
         IReadOnlyList<OtherDisplay> was,
         IReadOnlyList<OtherDisplay> now,
-        IReadOnlyList<RectD> snug)
+        IReadOnlyList<RectD> snug,
+        IReadOnlyDictionary<uint, RectD>? added = null)
     {
         var current = new Dictionary<uint, RectD>();
         foreach (var d in now)
@@ -59,65 +61,81 @@ public static class ScreenSet
         var targets = new Dictionary<uint, RectD>();
         foreach (var (id, rect) in before)
         {
-            if (id == anchor) continue;
+            if (id == anchor || current[id].Origin == PointD.Zero) continue;
             var target = rect.OffsetBy(dx, dy);
             if (current[id].Origin != target.Origin)
-                targets[id] = target;
+                targets[id] = current[id] with { X = target.X, Y = target.Y };
         }
+
+        var layout = new Dictionary<uint, RectD>(current);
+        foreach (var (id, target) in targets)
+            layout[id] = target;
 
         var yielded = new List<uint>();
-        while (true)
+        while (targets.Count > 0)
         {
-            uint? blocked = null;
-            foreach (var (id, target) in targets.OrderBy(kv => kv.Key))
-            {
-                bool hits = false;
-                foreach (var kv in current)
-                {
-                    if (kv.Key != id && !targets.ContainsKey(kv.Key) && Overlaps(kv.Value, target))
-                    {
-                        hits = true;
-                        break;
-                    }
-                }
-                if (!hits)
-                {
-                    foreach (var kv in targets)
-                    {
-                        if (kv.Key != id && Overlaps(kv.Value, target))
-                        {
-                            hits = true;
-                            break;
-                        }
-                    }
-                }
-                if (!hits)
-                {
-                    foreach (var s in snug)
-                    {
-                        if (s.Width > 0 && s.Height > 0 && Overlaps(s, target))
-                        {
-                            hits = true;
-                            break;
-                        }
-                    }
-                }
-                if (hits)
-                {
-                    blocked = id;
-                    break;
-                }
-            }
-
-            if (blocked is not { } b) break;
-            targets.Remove(b);
-            yielded.Add(b);
+            var blocked = targets.Keys.Order().Where(id =>
+                snug.Any(r => Overlaps(r, targets[id])) ||
+                layout.Any(pair => pair.Key != id && Overlaps(pair.Value, targets[id])))
+                .Select(id => (uint?)id).FirstOrDefault();
+            if (blocked is not uint blockedId) break;
+            layout[blockedId] = current[blockedId];
+            targets.Remove(blockedId);
+            yielded.Add(blockedId);
         }
 
-        return new DisplayDrift(
-            targets.ToDictionary(kv => kv.Key, kv => kv.Value.Origin),
-            yielded);
+        var moves = new Dictionary<uint, PointD>();
+        if (targets.Count == 0) return new(moves, yielded);
+
+        // A removable virtual display cannot be the only route between physical displays.
+        var required = Reachable(anchor, current);
+        required.UnionWith(targets.Keys);
+        if (!required.IsSubsetOf(Reachable(anchor, layout)))
+            return new(moves, yielded) { Stranded = targets.Keys.Order().ToArray() };
+
+        foreach (var (id, target) in targets)
+            moves.Add(id, target.Origin);
+        if (added is null || added.Count == 0) return new(moves, yielded);
+
+        var grounded = layout.Values.Concat(snug).ToList();
+        var pending = added.Where(pair => !targets.Values.Any(t => Overlaps(t, pair.Value))).ToList();
+        var displaced = added.Keys.ToHashSet();
+        int index;
+        while ((index = pending.FindIndex(pair => grounded.Any(r => Touches(r, pair.Value)))) >= 0)
+        {
+            grounded.Add(pending[index].Value);
+            displaced.Remove(pending[index].Key);
+            pending.RemoveAt(index);
+        }
+        var edge = grounded.OrderByDescending(r => r.MaxX).ThenBy(r => r.MinY).First();
+        foreach (var id in displaced.Order())
+        {
+            edge = added[id] with { X = edge.MaxX, Y = edge.MinY };
+            moves.Add(id, edge.Origin);
+        }
+        return new(moves, yielded);
     }
+
+    private static HashSet<uint> Reachable(uint anchor, Dictionary<uint, RectD> layout)
+    {
+        var reached = new HashSet<uint> { anchor };
+        var pending = new Queue<uint>();
+        pending.Enqueue(anchor);
+        while (pending.TryDequeue(out var id))
+        {
+            foreach (var (other, rect) in layout)
+            {
+                if (reached.Contains(other) || !Touches(layout[id], rect)) continue;
+                reached.Add(other);
+                pending.Enqueue(other);
+            }
+        }
+        return reached;
+    }
+
+    private static bool Touches(RectD a, RectD b) =>
+        ((a.MaxX == b.MinX || b.MaxX == a.MinX) && a.MinY < b.MaxY && b.MinY < a.MaxY) ||
+        ((a.MaxY == b.MinY || b.MaxY == a.MinY) && a.MinX < b.MaxX && b.MinX < a.MaxX);
 
     public static bool Overlaps(RectD a, RectD b)
     {
@@ -267,9 +285,13 @@ internal static class TopologySettler
         Func<IReadOnlyList<RectD>> activeSnugBounds)
     {
         var others = env.Displays.OtherDisplays();
-        var drift = ScreenSet.Drift(before.Others, others, activeSnugBounds());
+        var added = env.Displays.ActiveSnugDisplayBounds()
+            .Where(pair => !before.Snug.ContainsKey(pair.Key) && pair.Value.Origin != PointD.Zero)
+            .ToDictionary();
+        var fixedBounds = activeSnugBounds().Except(added.Values).ToArray();
+        var drift = ScreenSet.Drift(before.Others, others, fixedBounds, added);
         var names = new Dictionary<uint, string>();
-        var nowOrigins = new Dictionary<uint, PointD>();
+        var nowOrigins = added.ToDictionary(pair => pair.Key, pair => pair.Value.Origin);
         foreach (var o in others)
         {
             names.TryAdd(o.DisplayId, o.FriendlyName);
@@ -281,6 +303,8 @@ internal static class TopologySettler
             var yieldedNames = string.Join("、", drift.Yielded.Select(id => names.TryGetValue(id, out var n) ? n : $"#{id}"));
             Log.Info($"{afterWhat}时系统挪了 {yieldedNames}，摆回去会和别的屏叠上（在给 Snug 的屏让地方），不摆");
         }
+        if (drift.Stranded.Count > 0)
+            Log.Info($"{afterWhat}时恢复屏幕 {string.Join("、", drift.Stranded)} 会断开鼠标通路，保留系统排布");
         if (drift.Moves.Count == 0) return;
 
         var detail = string.Join("、", drift.Moves.OrderBy(kv => kv.Key).Select(kv =>

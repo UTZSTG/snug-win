@@ -192,6 +192,56 @@ public sealed class ScreenSetPositionTests : IDisposable
         new(id, $@"\\.\DISPLAY{id}", $"Display {id}", mode ?? HpMode, Bounds: bounds);
 
     [Fact]
+    public void Drift_MovesBlockingAndStrandedNewScreensInIdOrder()
+    {
+        var main = MakeOther(1, new RectD(0, 0, 100, 100));
+        var added = new Dictionary<uint, RectD>
+        {
+            [9] = new(150, 0, 30, 40),
+            [8] = new(100, 0, 50, 40),
+            [7] = new(0, -50, 50, 50)
+        };
+        var drift = ScreenSet.Drift([main, MakeOther(2, new(100, 0, 50, 100))],
+            [main, MakeOther(2, new(-40, 0, 40, 100))], [], added);
+        Assert.Equal(3, drift.Moves.Count);
+        Assert.Equal(new PointD(100, 0), drift.Moves[2]);
+        Assert.Equal(new PointD(140, 0), drift.Moves[8]);
+        Assert.Equal(new PointD(190, 0), drift.Moves[9]);
+    }
+
+    [Theory]
+    [InlineData(100, 100)]
+    [InlineData(101, 0)]
+    public void Drift_RejectsCornerOrGapEvenWithVirtualBridge(int x, int y)
+    {
+        var main = MakeOther(1, new RectD(0, 0, 100, 100));
+        var drift = ScreenSet.Drift([main, MakeOther(2, new(x, y, 100, 100))],
+            [main, MakeOther(2, new(-100, 0, 100, 100))], [new(0, 100, 100, 100)]);
+        Assert.Empty(drift.Moves);
+        Assert.Equal([2u], drift.Stranded);
+    }
+
+    [Fact]
+    public void Drift_DoesNotDisconnectUnmovedDisplayAfterModeChange()
+    {
+        var main = MakeOther(1, new RectD(0, 0, 100, 100));
+        var end = MakeOther(3, new RectD(200, 0, 100, 100));
+        var drift = ScreenSet.Drift([main, MakeOther(2, new(100, 0, 100, 100)), end],
+            [main, MakeOther(2, new(100, 25, 90, 100)), end, MakeOther(4, new(190, 100, 20, 20))], []);
+        Assert.Empty(drift.Moves);
+        Assert.Equal([2u], drift.Stranded);
+    }
+
+    [Fact]
+    public void Drift_PreservesCurrentPrimaryAtCcdOrigin()
+    {
+        var drift = ScreenSet.Drift(
+            [MakeOther(1, new(0, 0, 100, 100)), MakeOther(2, new(100, 0, 100, 100))],
+            [MakeOther(1, new(100, 0, 100, 100)), MakeOther(2, new(0, 0, 100, 100))], []);
+        Assert.Empty(drift.Moves);
+    }
+
+    [Fact]
     public void DriftKeepsRoomAndRelativeLayout()
     {
         var main = new RectD(0, 0, 1512, 982);

@@ -12,6 +12,21 @@ public sealed class DisplayOwnershipSafetyTests
     private static readonly ScreenFit Fit = new(954.0 / 540);
 
     [Fact]
+    public async Task Place_CombinesPhysicalAndOwnedVirtualOrSkipsEntireBatch()
+    {
+        var rig = new DisplayOwnershipFixture();
+        rig.Desktop.Add(Monitor("external"));
+        var svc = rig.Service();
+        var id = await svc.CreateAsync(Fit);
+        var moves = new Dictionary<uint, PointD> { [10] = new(100, 0), [id] = new(200, 0) };
+        Assert.True(await svc.PlaceDisplaysAsync(moves));
+        Assert.Equal(rig.Desktop.Select(m => m.DeviceName).Order(), Assert.Single(rig.Placements).Order());
+        rig.Unplug(id);
+        Assert.False(await svc.PlaceDisplaysAsync(moves));
+        Assert.Single(rig.Placements);
+    }
+
+    [Fact]
     public async Task Create_BindsNewId1NotFirstReappearingSourceOrDetachedId0()
     {
         var rig = new DisplayOwnershipFixture();

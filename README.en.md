@@ -37,7 +37,7 @@ Display and input enhancements for remote Windows PCs<br>A dedicated virtual scr
 
 🤝 **Our position**: SnugWin is an independent community project with no commercial ties to UU Remote, CrossDesk, AskLink, RustDesk, or ToDesk. UU Remote has moved multi-display and virtual display features to VIP; whether to subscribe depends on your own needs, and there is no need to subscribe just for SnugWin. Its remote integration is a plug-and-play adapter layer, so pull requests adding other remote apps and forks are welcome (see [Development](#-development)).
 
-> Faithfully follows the product design, per-remote Fit remote (`适配远控`) viewport sizing, Touch-mode auto-stepping for attached Open/Save dialogs, CrossDesk 1.7.8 per-connection discovery & Android gestures, RustDesk 1.5.4+ log-based session detection, per-screen Touch/Desktop mode switching, split Phone/Tablet zoom tiers, App Library recent-use sorting & pinning, multi-display relative layout restoration, snapshot-consistent multi-screen batch retirement, and state machines of upstream [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.16.3`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink / RustDesk (self-hosted) / ToDesk**.
+> Faithfully follows the product design, per-remote Fit remote (`适配远控`) viewport sizing, Touch-mode auto-stepping for attached Open/Save dialogs, CrossDesk 1.7.8 per-connection discovery & Android gestures, RustDesk 1.5.4+ log-based session detection, per-screen Touch/Desktop mode switching, split Phone/Tablet zoom tiers, App Library recent-use sorting & pinning, multi-display relative layout restoration, snapshot-consistent multi-screen batch retirement, and state machines of upstream [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.16.4`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink / RustDesk (self-hosted) / ToDesk**.
 
 ---
 
@@ -174,6 +174,8 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attributions.
 ---
 
 ## 🙏 Acknowledgments
+
+Thanks to yupeng for upstream [PR #94](https://github.com/zephyr4123/snug/pull/94), which keeps external displays reachable when adding or removing virtual displays.
 
 * [**NetEase UU Remote (GameViewer)**](https://uuyc.163.com/) for reliable low-latency remote access.
 * [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (MIT License · AoyamaShou, zephyr4123, and upstream contributors including Nexmoe, 李小双, 11ze, rangerTao, wenghaoping #80, and issue feedback from mingtian886 #75/#62/#68/#89, willimxp #69, and xiaoyouxy #90) for the original product design, Fit remote viewport model, CrossDesk 1.7.8 per-connection & Android gesture design, RustDesk 1.5.4+ log-based presence design, Touch/Desktop mode model, dual-tier zoom architecture, multi-remote adapter designs, state machines, and media assets.
