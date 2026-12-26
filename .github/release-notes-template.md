@@ -1,6 +1,6 @@
 ## SnugWin v{{VERSION}}
 
-Windows 10/11 上为 **网易 UU远程**、**CrossDesk**、**连连控（AskLink）**、**RustDesk（自建服务器）** 与 **ToDesk** 提供手机、平板与电脑原生级操作体验的伴侣程序。承接 [zephyr4123/snug](https://github.com/zephyr4123/snug)（MIT，`v2.16.3`）的手机/平板「适配远控」画面区域适配、ToDesk 适配、RustDesk 1.5.4+ 日志判在场（#90）、多屏批量撤屏同刻快照保护、触摸模式打开/存储等附属弹窗自动换档（#89）、Windows 适配版 Issue 表单、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、每块屏幕触摸 / 桌面双模式切换、手机 / 平板双档字号放大、App 资源库最近使用排序与置顶、多屏多机型与分辨率实时调节、屏上「屏幕设置 / 两种模式 / 调整字号」子页、电脑屏左边缘 App 资源库、其它显示器相对位置还原、虚拟屏 DPI/无头/UU 唤醒稳定性修复与交互状态机，C# / .NET 10 LTS / WPF + virtual-display-rs。
+Windows 10/11 上为 **网易 UU远程**、**CrossDesk**、**连连控（AskLink）**、**RustDesk（自建服务器）** 与 **ToDesk** 提供手机、平板与电脑原生级操作体验的伴侣程序。承接 [zephyr4123/snug](https://github.com/zephyr4123/snug)（MIT，`v2.17.0`）的手机/平板「适配远控」画面区域适配、ToDesk 适配、RustDesk 1.5.4+ 日志判在场（#90）、多屏批量撤屏同刻快照保护、触摸模式打开/存储等附属弹窗自动换档（#89）、Windows 适配版 Issue 表单、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、每块屏幕触摸 / 桌面双模式切换、手机 / 平板双档字号放大、App 资源库最近使用排序与置顶、多屏多机型与分辨率实时调节、屏上「屏幕设置 / 两种模式 / 调整字号」子页、电脑屏左边缘 App 资源库、其它显示器相对位置还原、虚拟屏 DPI/无头/UU 唤醒稳定性修复与交互状态机，C# / .NET 10 LTS / WPF + virtual-display-rs。
 
 ### 下载
 
@@ -22,13 +22,13 @@ Windows 10/11 上为 **网易 UU远程**、**CrossDesk**、**连连控（AskLink
 
 ### 本版变化 / What’s new
 
-SnugWin 现可识别 CrossDesk 1.7.12+ 的新版防休眠、音频采集和显示器日志，自检也兼容新旧防休眠提示。感谢 aquafeeel 提交 [PR #10](https://github.com/nicocart/snug-win/pull/10)。
+- **铺满整屏**。在手机或平板的「适配远控」中选择，按机型比例显示，不预留工具栏或安全区。使用 UU 时先隐藏工具栏，避免遮挡。默认仍按 UU 画面留边。竖屏最高支持 3:1，自动收窄最高档宽度，保持 2160 × 4320 像素上限。
+- **物理屏手势**。默认关闭，可在手势设置或托盘开启。仅在手势总开关开启且远控已连接时处理 Windows 标为注入的事件，普通本机鼠标直通。断连即停止，重连后恢复。单指滑动滚动，按住半秒再拖动可选字或拖窗口（仅 UU 和非安卓端 CrossDesk 支持，连连控、RustDesk、ToDesk 和安卓端 CrossDesk 不支持）。用鼠标远控时建议关闭。
+- **多屏恢复**。恢复显示器相对位置时保留主屏原点，必要时一并移动新增虚拟屏。若恢复后鼠标无法沿共享边缘到达其他物理屏，则保留系统布局。
 
-后续修复了两处会话误判。迟到的旧事件不再覆盖当前状态，共享期间再次打开 CrossDesk 界面也不会被误判为断开。
-
-SnugWin now recognizes the updated sleep inhibition, audio capture and display logs in CrossDesk 1.7.12+. Self-checks accept both old and new sleep inhibition messages. Thanks to aquafeeel for [PR #10](https://github.com/nicocart/snug-win/pull/10).
-
-Two follow-up fixes improve session detection. Late events from older sessions no longer overwrite the current state. Reopening the CrossDesk window while sharing no longer triggers a false disconnect.
+- **Full screen (铺满整屏)** uses the phone or tablet aspect ratio without toolbar or safe-area margins. Choose it under Fit remote after hiding the UU toolbar to avoid overlap. UU margins remain the default. Portrait ratios up to 3:1 use narrower maximum widths to stay within 2160 × 4320 pixels.
+- **Physical display gestures** are off by default. Enable them in gesture settings or the tray. With the master switch on and a live connection, SnugWin handles Windows-marked injected events and leaves local hardware mouse input alone. Gestures stop on disconnect and resume on reconnect. Swipe to scroll. Hold for half a second before dragging to select text or move windows (UU and non-Android CrossDesk only, unsupported on AskLink, RustDesk, ToDesk and Android CrossDesk). Turn this off for remote mouse use.
+- **Multi-monitor recovery** keeps the primary at the origin and moves newly added virtual displays together with restored displays when needed. Windows keeps its layout if restoring it would break pointer access between physical displays along shared edges.
 
 {{COMMITS}}
 
@@ -49,7 +49,7 @@ Two follow-up fixes improve session detection. Late events from older sessions n
 
 ### 致谢与许可
 
-- 上游 macOS 原版：[zephyr4123/snug](https://github.com/zephyr4123/snug)（v2.16.3，致谢上游反馈与修复 mingtian886 #75/#62/#68/#89、willimxp #69、xiaoyouxy #90、Jiangxy02 #91、ShadowCabnient #92）
+- 上游 macOS 原版：[zephyr4123/snug](https://github.com/zephyr4123/snug)（v2.17.0，致谢上游反馈与修复 mingtian886 #75/#62/#68/#89、willimxp #69、xiaoyouxy #90、Jiangxy02 #91、ShadowCabnient #92）
 - 社区 PR 贡献者：aquafeeel (#6/#8/#10)、wushuai0802 (#7/#9)
 - 虚拟显示器驱动：[MolotovCherry/virtual-display-rs](https://github.com/MolotovCherry/virtual-display-rs)（0.3.1）
 - 本项目：MIT License，第三方声明见 [THIRD_PARTY_NOTICES.md](https://github.com/nicocart/snug-win/blob/main/THIRD_PARTY_NOTICES.md)

@@ -29,15 +29,19 @@ Display and input enhancements for remote Windows PCs<br>A dedicated virtual scr
 
 | Date | Announcement |
 | :--- | :--- |
+| **2026‑12‑26** | **v1.11.0 · Multi-monitor recovery, full screen and physical display gestures** |
 | **2026‑12‑18** | 🔧 **CrossDesk 1.7.12+** — SnugWin recognizes the new log format, ignores stale session events and no longer reports a disconnect when you reopen the CrossDesk window. Thanks to aquafeeel for [PR #10](https://github.com/nicocart/snug-win/pull/10). |
 | **2026‑12‑10** | 🔧 **RustDesk 1.5.4+ compatibility (#90)**: drops local IPC probing in favor of chronological log-merge presence detection supporting both 1.5.3 and 1.5.4+/1.5.5; see [Known Limitations](docs/limitations.en.md#rustdesk-self-hosted) |
-| **2026‑12‑09** | 🆕 **New: ToDesk**: virtual screens are created automatically on connection and work with the App Library; see [Quick Start](#-quick-start) |
 
 [All announcements →](docs/announcements.en.md)
 
+- **Full screen (铺满整屏)** uses the phone or tablet aspect ratio without toolbar or safe-area margins. Choose it under Fit remote after hiding the UU toolbar to avoid overlap. UU margins remain the default. Portrait ratios up to 3:1 use narrower maximum widths to stay within 2160 × 4320 pixels.
+- **Physical display gestures** are off by default. Enable them in gesture settings or the tray. With the master switch on and a live connection, SnugWin handles Windows-marked injected events and leaves local hardware mouse input alone. Gestures stop on disconnect and resume on reconnect. Swipe to scroll. Hold for half a second before dragging to select text or move windows (UU and non-Android CrossDesk only, unsupported on AskLink, RustDesk, ToDesk and Android CrossDesk). Turn this off for remote mouse use.
+- **Multi-monitor recovery** keeps the primary at the origin and moves newly added virtual displays together with restored displays when needed. Windows keeps its layout if restoring it would break pointer access between physical displays along shared edges.
+
 🤝 **Our position**: SnugWin is an independent community project with no commercial ties to UU Remote, CrossDesk, AskLink, RustDesk, or ToDesk. UU Remote has moved multi-display and virtual display features to VIP; whether to subscribe depends on your own needs, and there is no need to subscribe just for SnugWin. Its remote integration is a plug-and-play adapter layer, so pull requests adding other remote apps and forks are welcome (see [Development](#-development)).
 
-> Faithfully follows the product design, per-remote Fit remote (`适配远控`) viewport sizing, Touch-mode auto-stepping for attached Open/Save dialogs, CrossDesk 1.7.8 per-connection discovery & Android gestures, RustDesk 1.5.4+ log-based session detection, per-screen Touch/Desktop mode switching, split Phone/Tablet zoom tiers, App Library recent-use sorting & pinning, multi-display relative layout restoration, snapshot-consistent multi-screen batch retirement, and state machines of upstream [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.16.4`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink / RustDesk (self-hosted) / ToDesk**.
+> Faithfully follows the product design, per-remote Fit remote (`适配远控`) viewport sizing, Touch-mode auto-stepping for attached Open/Save dialogs, CrossDesk 1.7.8 per-connection discovery & Android gestures, RustDesk 1.5.4+ log-based session detection, per-screen Touch/Desktop mode switching, split Phone/Tablet zoom tiers, App Library recent-use sorting & pinning, multi-display relative layout restoration, snapshot-consistent multi-screen batch retirement, and state machines of upstream [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.17.0`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink / RustDesk (self-hosted) / ToDesk**.
 
 ---
 
