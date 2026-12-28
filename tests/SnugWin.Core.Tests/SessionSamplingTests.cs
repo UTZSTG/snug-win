@@ -377,6 +377,82 @@ public sealed class SessionSamplingTests
         Assert.True(gate.TryBeginWakeAt(42, TimeSpan.FromSeconds(26)));
     }
 
+    [Fact]
+    public void ControllerTableProbe_PreservesCachedControllersOnTransientUnreadable_ButAppliesExplicitDisconnect()
+    {
+        var phone = ControllerTable.FromNames("iPhone");
+        int call = 0;
+        double clockSec = 0;
+
+        var probe = new ControllerTableProbe(
+            (_, _) => Interlocked.Increment(ref call) switch
+            {
+                1 => phone,
+                2 => ControllerTable.Unreadable,
+                _ => ControllerTable.Unrecognized
+            },
+            monotonicNow: () => TimeSpan.FromSeconds(Volatile.Read(ref clockSec)),
+            maxAge: TimeSpan.FromSeconds(10),
+            preserveOnTransientUnreadable: true);
+
+        Assert.True(SpinWait.SpinUntil(
+            () => ReferenceEquals(probe.PollAt(42, TimeSpan.FromSeconds(0)), phone),
+            TestTimeout));
+
+        Volatile.Write(ref clockSec, 3);
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            var r = probe.PollAt(42, TimeSpan.FromSeconds(3));
+            return Volatile.Read(ref call) >= 2 && ReferenceEquals(r, phone);
+        }, TestTimeout));
+        Assert.Same(phone, probe.PollAt(42, TimeSpan.FromSeconds(3.5)));
+
+        Volatile.Write(ref clockSec, 6);
+        Assert.True(SpinWait.SpinUntil(
+            () => ReferenceEquals(probe.PollAt(42, TimeSpan.FromSeconds(6)), ControllerTable.Unrecognized),
+            TestTimeout));
+    }
+
+    [Fact]
+    public void ControllerTableProbe_PersistentUnreadableStillExpiresAtMaxAgeAndClearsOnPidLoss()
+    {
+        var phone = ControllerTable.FromNames("iPhone");
+        int call = 0;
+        double clockSec = 0;
+
+        var probe = new ControllerTableProbe(
+            (pid, _) => pid == 99
+                ? phone
+                : (Interlocked.Increment(ref call) == 1 ? phone : ControllerTable.Unreadable),
+            monotonicNow: () => TimeSpan.FromSeconds(Volatile.Read(ref clockSec)),
+            maxAge: TimeSpan.FromSeconds(10),
+            preserveOnTransientUnreadable: true);
+
+        // t=0: initial readable table cached until t=10s
+        Assert.True(SpinWait.SpinUntil(
+            () => ReferenceEquals(probe.PollAt(42, TimeSpan.FromSeconds(0)), phone),
+            TestTimeout));
+
+        // t=3: transient Unreadable keeps cached phone
+        Volatile.Write(ref clockSec, 3);
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            var r = probe.PollAt(42, TimeSpan.FromSeconds(3));
+            return Volatile.Read(ref call) >= 2 && ReferenceEquals(r, phone);
+        }, TestTimeout));
+
+        // t=10.5: past maxAge, persistent Unreadable is no longer masked
+        Volatile.Write(ref clockSec, 10.5);
+        Assert.Same(ControllerTable.Unreadable, probe.PollAt(42, TimeSpan.FromSeconds(10.5)));
+
+        // Re-prime with PID 99 and verify PID loss clears cache immediately even before maxAge
+        Volatile.Write(ref clockSec, 13);
+        Assert.True(SpinWait.SpinUntil(
+            () => ReferenceEquals(probe.PollAt(99, TimeSpan.FromSeconds(13)), phone),
+            TestTimeout));
+        Assert.Same(ControllerTable.Unreadable, probe.PollAt(null, TimeSpan.FromSeconds(13.5)));
+    }
+
     private static IReadOnlyList<SessionTransition> Sample(RemoteSession session, StreamLogActivityTracker log,
         double seconds, long bytes, ControllerTable? controllers = null)
     {
