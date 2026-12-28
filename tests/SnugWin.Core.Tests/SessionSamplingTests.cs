@@ -434,6 +434,8 @@ public sealed class SessionSamplingTests
         var phone = ControllerTable.FromNames("iPhone");
         var thirdReadStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thirdReadGate = new TaskCompletionSource<ControllerTable>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fourthReadStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fourthReadGate = new TaskCompletionSource<ControllerTable>(TaskCreationOptions.RunContinuationsAsynchronously);
         int call = 0;
         double clockSec = 0;
 
@@ -445,6 +447,7 @@ public sealed class SessionSamplingTests
                     1 => phone,
                     2 => ControllerTable.Unreadable,
                     3 => WaitForGate(thirdReadStarted, thirdReadGate),
+                    4 => WaitForGate(fourthReadStarted, fourthReadGate),
                     _ => ControllerTable.Unreadable
                 },
             monotonicNow: () => TimeSpan.FromSeconds(Volatile.Read(ref clockSec)),
@@ -469,10 +472,17 @@ public sealed class SessionSamplingTests
 
             Assert.Same(phone, probe.PollAt(42, TimeSpan.FromSeconds(5.5)));
 
-            thirdReadGate.TrySetResult(ControllerTable.Unreadable);
             Volatile.Write(ref clockSec, 10.5);
+            thirdReadGate.TrySetResult(ControllerTable.Unreadable);
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                probe.PollAt(42, TimeSpan.FromSeconds(10.5));
+                return fourthReadStarted.Task.IsCompleted;
+            }, TestTimeout));
+
             Assert.Same(ControllerTable.Unreadable, probe.PollAt(42, TimeSpan.FromSeconds(10.5)));
 
+            fourthReadGate.TrySetResult(ControllerTable.Unreadable);
             Volatile.Write(ref clockSec, 13);
             Assert.True(SpinWait.SpinUntil(
                 () => ReferenceEquals(probe.PollAt(99, TimeSpan.FromSeconds(13)), phone),
@@ -482,6 +492,7 @@ public sealed class SessionSamplingTests
         finally
         {
             thirdReadGate.TrySetResult(ControllerTable.Unreadable);
+            fourthReadGate.TrySetResult(ControllerTable.Unreadable);
         }
     }
 
