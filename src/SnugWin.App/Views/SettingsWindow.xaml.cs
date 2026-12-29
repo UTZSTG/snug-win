@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -21,6 +22,7 @@ public partial class SettingsWindow : Window
     private readonly Action<string> _logHandler;
     private readonly Action<bool> _themeHandler;
     private bool _suppressEvents;
+    private System.Windows.Controls.ComboBox? _openScreenFit;
     private bool _isUpdating;
     private bool _isRestartingRemote;
 
@@ -370,6 +372,16 @@ public partial class SettingsWindow : Window
             _controller.SetScreenBehavior(id, ScreenBehavior.Desktop);
     }
 
+    private void OnScreenFitOpened(object sender, EventArgs e) =>
+        _openScreenFit = (System.Windows.Controls.ComboBox)sender;
+
+    private void OnScreenFitClosed(object sender, EventArgs e)
+    {
+        if (_openScreenFit != sender) return;
+        _openScreenFit = null;
+        Dispatcher.BeginInvoke(() => { if (IsLoaded) Refresh(); });
+    }
+
     private void OnScreenFitRemoteChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (_suppressEvents) return;
@@ -447,7 +459,10 @@ public partial class SettingsWindow : Window
                 DeleteVisibility: screens.Count > 1 ? Visibility.Visible : Visibility.Collapsed));
         }
 
-        ScreensList.ItemsSource = rows;
+        // Rebinding destroys the ComboBox in the active row. Catch up after editing.
+        if (_openScreenFit is null &&
+            (ScreensList.ItemsSource is not List<ScreenRowItem> current || !current.SequenceEqual(rows)))
+            ScreensList.ItemsSource = rows;
         var perConnection = _controller.PerConnectionRemotes;
         bool showReadyToggle = perConnection.Count > 0 || _controller.KeepScreensReady;
         bool showAutoRestart = _controller.IsLegacyCrossDeskDetected;
