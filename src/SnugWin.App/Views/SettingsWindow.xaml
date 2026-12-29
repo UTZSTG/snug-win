@@ -783,6 +783,9 @@
                                                           DisplayMemberPath="DisplayName"
                                                           SelectedValuePath="LogName"
                                                           SelectedValue="{Binding SelectedFitRemote, Mode=OneWay}"
+                                                          DropDownOpened="OnScreenFitOpened"
+                                                          DropDownClosed="OnScreenFitClosed"
+                                                          Unloaded="OnScreenFitClosed"
                                                           SelectionChanged="OnScreenFitRemoteChanged"
                                                           Tag="{Binding Id}"
                                                           MinWidth="112" VerticalAlignment="Center" Padding="10,4" FontSize="12"/>
