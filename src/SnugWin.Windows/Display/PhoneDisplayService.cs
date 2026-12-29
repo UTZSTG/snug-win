@@ -316,12 +316,11 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
             await ApplyWidthAsync(proof, fit, fit.BaseWidth, ct).ConfigureAwait(false);
             var active = await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
             var target = active.Where(m => m.Cherry == proof).Take(2).ToArray();
-            var (width, height) = fit.PixelSize(fit.BaseWidth);
             int? dpi = target.Length == 1 ? target[0].ResolveDpiScalePercent(fit.TargetDpiPercent(fit.BaseWidth)) : null;
             if (target.Length == 1 && target[0].IsPrimary)
                 throw Failed($"Cherry 手机屏 #{proof.DriverId} 在发布前成为主显示器，已中止以保护桌面输出", isSafetyAbort: true);
             if (target.Length != 1 || !target[0].HasDedicatedTarget
-                || target[0].Mode.Width != width || target[0].Mode.Height != height
+                || WidthIn(fit, target[0]) != fit.BaseWidth
                 || Math.Abs(target[0].Mode.RefreshRate - 60.0) >= 1.0
                 || dpi is null || target[0].Mode.DpiScalePercent != dpi)
                 throw Failed($"Cherry 手机屏 #{proof.DriverId} 在发布前已不满足独立显示模式");
@@ -704,9 +703,11 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     private async Task ApplyWidthAsync(CherryMonitor target, ScreenFit fit, int width, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var (w, h) = fit.PixelSize(width);
         var current = _topology.Online(target) ?? throw Failed($"未找到独立的 Cherry 手机屏 #{target.DriverId}");
-        bool Sized(MonitorSnapshot? m) => m?.Mode.Width == w && m.Mode.Height == h && Math.Abs(m.Mode.RefreshRate - 60.0) < 1.0;
+        int rotation = current.Mode.Rotation;
+        var (w, h) = fit.PixelSize(width, current.Mode.Transposed);
+        bool Sized(MonitorSnapshot? m) => m?.Mode.Width == w && m.Mode.Height == h
+            && m.Mode.Rotation == rotation && Math.Abs(m.Mode.RefreshRate - 60.0) < 1.0;
         MonitorSnapshot? ReadSize() => _topology.Online(target) is { } m && Sized(m) ? m : null;
         if (!Sized(current))
         {
@@ -741,17 +742,20 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     private static int? WidthIn(ScreenFit fit, MonitorSnapshot mon)
     {
         foreach (int width in fit.Widths)
-            if (fit.PixelSize(width) == (mon.Mode.Width, mon.Mode.Height)) return width;
+            if (fit.PixelSize(width, mon.Mode.Transposed) == (mon.Mode.Width, mon.Mode.Height)) return width;
         return null;
     }
 
     public int? WidthOf(uint displayId) => Confirmed(displayId)?.Width;
 
+    public bool IsTransposed(uint displayId) =>
+        _ready.TryGetValue(displayId, out var screen) && _topology.Online(screen.Target)?.Mode.Transposed == true;
+
     public bool NeedsScaleRestore(uint displayId, int width)
     {
         if (!_ready.TryGetValue(displayId, out var screen) || _topology.Online(screen.Target) is not { } mon)
             return false;
-        var (pw, ph) = screen.Fit.PixelSize(width);
+        var (pw, ph) = screen.Fit.PixelSize(width, mon.Mode.Transposed);
         if (mon.Mode.Width != pw || mon.Mode.Height != ph)
             return false;
         int? expected = mon.ResolveDpiScalePercent(screen.Fit.TargetDpiPercent(width));
@@ -782,8 +786,9 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     {
         var work = screen.Monitor.WorkArea;
         if (!withHomeBar) return work;
-        double scale = Math.Max(1.0, screen.Monitor.Mode.Width / (double)screen.Width);
-        double bar = Math.Round(ScreenFit.HomeBarHeight(screen.Fit.Size(screen.Width)) * scale);
+        var size = screen.Fit.Size(screen.Width, screen.Monitor.Mode.Transposed);
+        double scale = Math.Max(1.0, screen.Monitor.Mode.Width / size.Width);
+        double bar = Math.Round(ScreenFit.HomeBarHeight(size) * scale);
         return new(work.X, work.Y, work.Width, Math.Max(100, work.Height - bar));
     }
 
@@ -846,6 +851,11 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         ct.ThrowIfCancellationRequested();
         MonitorSnapshot? Other() => _topology.Active().FirstOrDefault(m => m.StableId == displayId && PhoneDisplayTopology.IsRestorable(m));
         if (Other() is not { } target) return Task.CompletedTask;
+        if (target.Mode.Rotation != mode.Rotation)
+        {
+            Log.Warn($"显示器 {target.FriendlyName} 方向从 {mode.Rotation}° 变为 {target.Mode.Rotation}°，来源未确认，保留当前方向和模式");
+            return Task.CompletedTask;
+        }
         if (target.Mode.Width != mode.Width || target.Mode.Height != mode.Height || Math.Abs(target.Mode.RefreshRate - mode.RefreshRate) >= 1.0)
             _topology.SetResolution(target, mode.Width, mode.Height, mode.RefreshRate);
         if (Other() is { } after && mode.DpiScalePercent is { } wantDpi && after.Mode.DpiScalePercent != wantDpi)

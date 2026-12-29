@@ -21,6 +21,7 @@ public sealed class DeskEnvironment
     public JsonFileStore<ZoomBook> ZoomFile { get; }
     public LeftBehindBook LeftBehind { get; }
     public JsonFileStore<LeftBehindBook> LeftBehindFile { get; }
+    public Func<string, System.Threading.Tasks.Task>? ClearPanelsAsync { get; set; }
 
     public DeskEnvironment(
         IPhoneDisplays displays,

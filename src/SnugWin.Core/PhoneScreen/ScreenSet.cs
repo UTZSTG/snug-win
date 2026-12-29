@@ -235,12 +235,17 @@ internal static class TopologySettler
     {
         await env.Timeline.SleepAsync(TopologySettle);
         var nowMap = env.Displays.OtherDisplays().ToDictionary(o => o.DisplayId, o => o.Mode);
+        var rotated = before.Others.Where(was => nowMap.TryGetValue(was.DisplayId, out var cur)
+            && cur.Rotation != was.Mode.Rotation).ToList();
+        var skipped = rotated.Select(d => d.DisplayId).ToHashSet();
+        foreach (var was in rotated)
+            Log.Warn($"{afterWhat}后显示器 {was.FriendlyName} 方向 {was.Mode.Rotation}° → {nowMap[was.DisplayId].Rotation}°，无法区分系统、远控或用户操作，保留其模式、布局和窗口位置");
         var drifted = new List<(OtherDisplay Was, DisplayModeInfo Now)>();
         foreach (var was in before.Others)
         {
             if (!nowMap.TryGetValue(was.DisplayId, out var cur))
                 Log.Warn($"{afterWhat}后原显示器 {was.FriendlyName} 不在活动桌面中");
-            else if (!cur.IsSameAs(was.Mode))
+            else if (!skipped.Contains(was.DisplayId) && !cur.IsSameAs(was.Mode))
                 drifted.Add((was, cur));
         }
 
@@ -253,7 +258,9 @@ internal static class TopologySettler
             await env.Timeline.SleepAsync(TopologySettle);
         }
 
-        await RestorePositionsAsync(env, before, afterWhat, onTopologyChanging, activeSnugBounds);
+        // Repositioning other displays around a newly rotated physical display would also undo user layout changes.
+        if (skipped.Count == 0)
+            await RestorePositionsAsync(env, before, afterWhat, onTopologyChanging, activeSnugBounds);
 
         var wasBounds = new Dictionary<uint, RectD>();
         foreach (var o in before.Others)
@@ -269,6 +276,11 @@ internal static class TopologySettler
         }
 
         var windows = ScreenSet.Following(before.Windows, wasBounds, nowBounds);
+        foreach (var was in rotated)
+        {
+            foreach (var (key, frame) in before.Windows)
+                if (was.Bounds.Contains(frame.Center)) windows.Remove(key);
+        }
         if (extraExcludedWindows is { Count: > 0 })
         {
             foreach (var ex in extraExcludedWindows)

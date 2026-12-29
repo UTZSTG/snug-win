@@ -24,6 +24,12 @@ public sealed class DeskSet
     public event Action<DeskGone>? Gone;
     public event Action? TopologyChanging;
 
+    public Func<string, Task>? ClearPanelsAsync
+    {
+        get => _env.ClearPanelsAsync;
+        set => _env.ClearPanelsAsync = value;
+    }
+
     public IReadOnlyList<ScreenWish> Wishes => _wishes;
     public ZoomSteps DefaultZoom => _env.DefaultZoom;
 

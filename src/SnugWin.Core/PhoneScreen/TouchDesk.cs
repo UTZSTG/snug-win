@@ -299,7 +299,9 @@ internal sealed class TouchDesk : IDeskMode
         SetPlacement(p);
         bool moved = p.Settled is null || !look.Frame.Matches(p.Settled.Value.Frame);
         bool scaleDrifted = _core.ShouldRestoreScale(id, p.ScreenWidth);
-        if (!moved && !scaleDrifted && p.Settled?.Width == p.ScreenWidth && _env.Displays.WidthOf(id) == p.ScreenWidth) return;
+        var area = _env.Displays.WindowAreaOf(id, withHomeBar: true);
+        if (!moved && !scaleDrifted && area is { } currentArea && look.Frame.Matches(currentArea)
+            && p.Settled?.Width == p.ScreenWidth && _env.Displays.WidthOf(id) == p.ScreenWidth) return;
         string what = moved
             ? $"变成了 {look.Frame.Short}"
             : (scaleDrifted ? "缩放偏离目标档位" : $"该用 {p.ScreenWidth} 宽这一档");
@@ -310,7 +312,7 @@ internal sealed class TouchDesk : IDeskMode
 
     private double CoordinateScale(uint id, ScreenFit fit, int current)
     {
-        var from = fit.Size(current);
+        var from = fit.Size(current, _env.Displays.IsTransposed(id));
         if (from.Width <= 0 || _env.Displays.BoundsOf(id) is not { Width: > 0 } bounds)
             return 1.0;
         double scale = bounds.Width / from.Width;
@@ -327,7 +329,7 @@ internal sealed class TouchDesk : IDeskMode
 
         var fit = _core.CurrentScreenFit;
         double scale = CoordinateScale(id, fit, current);
-        return fit.WidthHolding(s, area.Size, current, scale);
+        return fit.WidthHolding(s, area.Size, current, scale, _env.Displays.IsTransposed(id));
     }
 
     private async Task FollowSheetAsync()

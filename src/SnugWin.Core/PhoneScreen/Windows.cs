@@ -61,13 +61,16 @@ public sealed record DisplayModeInfo(
     double RefreshRate,
     int? DpiScalePercent)
 {
+    public int Rotation { get; init; }
+    public bool Transposed => Rotation is 90 or 270;
+
     public bool IsSameAs(DisplayModeInfo other) =>
         Width == other.Width
         && Height == other.Height
         && Math.Abs(RefreshRate - other.RefreshRate) < 0.5
         && (DpiScalePercent is null || other.DpiScalePercent is null || DpiScalePercent == other.DpiScalePercent);
 
-    public override string ToString() => $"{Width}x{Height}@{RefreshRate:0.#}Hz ({(DpiScalePercent is { } d ? $"{d}%" : "?%")})";
+    public override string ToString() => $"{Width}x{Height}@{RefreshRate:0.#}Hz ({(DpiScalePercent is { } d ? $"{d}%" : "?%")}, {Rotation}°)";
 }
 
 public sealed record OtherDisplay(

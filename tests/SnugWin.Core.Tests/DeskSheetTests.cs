@@ -36,6 +36,7 @@ public sealed class DeskSheetTests
         private readonly double _scale;
         public Dictionary<uint, ScreenFit> Fits { get; } = new();
         public Dictionary<uint, int> Widths { get; } = new();
+        public bool Transposed { get; set; }
         private uint _nextId = 100;
 
         public FakeDisplays(List<string> journal, double scale = 1.0)
@@ -44,10 +45,10 @@ public sealed class DeskSheetTests
             _scale = scale;
         }
 
-        public static RectD Area(int width, ScreenFit? fit = null, double scale = 1.0)
+        public static RectD Area(int width, ScreenFit? fit = null, double scale = 1.0, bool transposed = false)
         {
             var effectiveFit = fit ?? ScreenFit.Standard;
-            var screen = effectiveFit.Size(width);
+            var screen = effectiveFit.Size(width, transposed);
             double topMargin = 25.0 * scale;
             double bar = Math.Round(ScreenFit.HomeBarHeight(screen) * scale);
             return new RectD(2560, topMargin, screen.Width * scale, screen.Height * scale - topMargin - bar);
@@ -80,6 +81,7 @@ public sealed class DeskSheetTests
 
         public bool IsOnline(uint displayId) => Fits.ContainsKey(displayId);
         public int? WidthOf(uint displayId) => Widths.TryGetValue(displayId, out int w) ? w : null;
+        public bool IsTransposed(uint displayId) => Transposed;
 
         public Task SetWidthAsync(uint displayId, int width, CancellationToken ct = default)
         {
@@ -95,7 +97,7 @@ public sealed class DeskSheetTests
         {
             if (!Fits.TryGetValue(displayId, out var fit) || !Widths.TryGetValue(displayId, out int w))
                 return null;
-            var s = fit.Size(w);
+            var s = fit.Size(w, Transposed);
             return new RectD(2560, 0, s.Width * _scale, s.Height * _scale);
         }
 
@@ -107,7 +109,7 @@ public sealed class DeskSheetTests
             if (!Fits.TryGetValue(displayId, out var fit) || !Widths.TryGetValue(displayId, out int w))
                 return null;
             if (!withHomeBar) return BoundsOf(displayId);
-            return Area(w, fit, _scale);
+            return Area(w, fit, _scale, Transposed);
         }
 
         public RectD? MainArea() => new(0, 0, 1920, 1080);
@@ -231,6 +233,43 @@ public sealed class DeskSheetTests
         {
             try { Directory.Delete(_tempDir, recursive: true); } catch { }
         }
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(2.0)]
+    public async Task RotationRefillsUnchangedWindowAndKeepsSheetInTheActualOrientation(double scale)
+    {
+        using var rig = new Rig(scale);
+        await rig.ReadyAsync();
+        await rig.PullAsync(Explorer);
+        rig.Displays.Transposed = true;
+        rig.Journal.Clear();
+
+        // Windows can leave the app frame unchanged when the display rotates.
+        rig.Desk.DisplaysChanged();
+        await rig.Desk.IdleAsync();
+        Assert.Equal(FakeDisplays.Area(540, scale: scale, transposed: true), rig.Windows.Frames[Explorer.Key]);
+
+        rig.Windows.AttachSheet(Explorer.Key, new SizeD(882 * scale, 160 * scale));
+        await rig.VerifyAsync();
+        Assert.Equal(540, rig.Displays.Widths[101]);
+
+        rig.Windows.AttachSheet(Explorer.Key, new SizeD(420 * scale, 700 * scale));
+        await rig.VerifyAsync();
+        int wide = rig.Displays.Widths[101];
+        Assert.True(wide > 540);
+        Assert.Equal(FakeDisplays.Area(wide, scale: scale, transposed: true), rig.Windows.Frames[Explorer.Key]);
+
+        rig.Windows.DetachSheet(Explorer.Key);
+        await rig.VerifyAsync();
+        Assert.Equal(540, rig.Displays.Widths[101]);
+
+        rig.Displays.Transposed = false;
+        rig.Desk.DisplaysChanged();
+        await rig.Desk.IdleAsync();
+        Assert.Equal(rig.PhoneArea, rig.Windows.Frames[Explorer.Key]);
+        Assert.Equal(540, rig.Displays.Widths[101]);
     }
 
     [Fact]

@@ -107,6 +107,7 @@ public sealed class ScreenSetPositionTests : IDisposable
         public Dictionary<uint, OtherDisplay> Others { get; } = new();
         public List<RectD> ExtraSnugBounds { get; } = new();
         public Action? OnRetire { get; set; }
+        public List<uint> ModeWrites { get; } = [];
 
         public Task<uint> CreateAsync(ScreenFit fit, CancellationToken ct = default)
         {
@@ -155,6 +156,7 @@ public sealed class ScreenSetPositionTests : IDisposable
 
         public Task SetModeAsync(uint displayId, DisplayModeInfo mode, bool permanently, CancellationToken ct = default)
         {
+            ModeWrites.Add(displayId);
             if (Others.TryGetValue(displayId, out var d))
                 Others[displayId] = d with { Mode = mode };
             return Task.CompletedTask;
@@ -540,6 +542,119 @@ public sealed class ScreenSetPositionTests : IDisposable
 
     private static ScreenWish MakeTouchWish(string id, string name) =>
         new(id, name, PhoneChoice.Standard, ScreenOrientation.Portrait, ScreenFit.Standard, ScreenBehavior.Touch);
+
+    [Theory]
+    [InlineData(ScreenBehavior.Touch, false)]
+    [InlineData(ScreenBehavior.Touch, true)]
+    [InlineData(ScreenBehavior.Desktop, false)]
+    [InlineData(ScreenBehavior.Desktop, true)]
+    public async Task SingleRetire_WaitsForPanelsAfterLeavingReadyState(ScreenBehavior behavior, bool dismiss)
+    {
+        var journal = new List<string>();
+        var displays = new FakeDisplays(journal);
+        var windows = new FakeWindows(journal);
+        var env = new DeskEnvironment(displays, windows, new FakeApps(), new FakeTimeline(), _paths, ZoomSteps.Default);
+        var desk = new PhoneDesk(displays, windows, env.Apps, _paths, behavior: behavior, sharedEnv: env);
+        desk.SetWanted(true);
+        await desk.IdleAsync();
+        journal.Clear();
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hidden = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        env.ClearPanelsAsync = async id =>
+        {
+            Assert.Equal(desk.ScreenId, id);
+            Assert.Equal(PhoneScreenPhase.Off, desk.State.ScreenPhase);
+            Assert.Null(desk.State.DisplayId);
+            entered.SetResult();
+            await hidden.Task;
+            journal.Add("panels hidden");
+        };
+        if (dismiss) desk.DismissScreen();
+        else desk.SetWanted(false);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(displays.IsOnline(101));
+        Assert.DoesNotContain(journal, line => line.StartsWith("retire ", StringComparison.Ordinal));
+        hidden.SetResult();
+        await desk.IdleAsync();
+        Assert.True(journal.IndexOf("panels hidden") < journal.IndexOf("retire 101"));
+        Assert.False(displays.IsOnline(101));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BatchRetire_WaitsForTouchAndDesktopPanelsBeforeRetiringAnyDisplay(bool shutdown)
+    {
+        var journal = new List<string>();
+        var displays = new FakeBatchDisplays(journal);
+        var desks = new DeskSet(displays, new FakeWindows(journal), new FakeApps(), _paths, new FakeTimeline());
+        desks.SetRemote(true);
+        desks.SetWishes([MakeTouchWish("A", "Touch"), MakeTouchWish("B", "Desktop") with { Behavior = ScreenBehavior.Desktop }]);
+        await desks.IdleAsync();
+        var leaving = new[] { desks.DeskForScreen("A")!, desks.DeskForScreen("B")! };
+        journal.Clear();
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hidden = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        desks.ClearPanelsAsync = async id =>
+        {
+            Assert.Equal(PhoneScreenPhase.Off, leaving.Single(d => d.ScreenId == id).State.ScreenPhase);
+            if (id == "A")
+            {
+                entered.SetResult();
+                await hidden.Task;
+            }
+            journal.Add($"hidden {id}");
+        };
+        Task done;
+        if (shutdown) done = desks.ShutdownAsync();
+        else
+        {
+            desks.SetWishes([]);
+            done = desks.IdleAsync();
+        }
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(2, displays.ActiveBounds.Count);
+        hidden.SetResult();
+        await done;
+        Assert.True(journal.IndexOf("hidden A") < journal.IndexOf("retire 200"));
+        Assert.True(journal.IndexOf("hidden B") < journal.IndexOf("retire 200"));
+        Assert.Empty(displays.ActiveBounds);
+    }
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(180)]
+    [InlineData(270)]
+    public async Task Retire_PreservesUnattributedPhysicalRotationModeLayoutAndWindows(int rotation)
+    {
+        var journal = new List<string>();
+        var displays = new FakeDisplays(journal);
+        var windows = new FakeWindows(journal);
+        var env = new DeskEnvironment(displays, windows, new FakeApps(), new FakeTimeline(), _paths, ZoomSteps.Default);
+        var home = new RectD(1512, 0, 1920, 1080);
+        displays.Others[1] = MakeOther(1, new(0, 0, 1512, 982), MainMode);
+        displays.Others[5] = MakeOther(5, home);
+        var original = await TopologySettler.CaptureSurroundingsAsync(env, "test", new Dictionary<uint, RectD>());
+        var editor = new WindowKey(42, 0x100);
+        original.Windows[editor] = new(1600, 100, 800, 600);
+        var rotatedMode = new DisplayModeInfo(1080, 1920, 30, 150) { Rotation = rotation };
+        var currentBounds = new RectD(-1080, 0, 1080, 1920);
+        displays.Others[5] = MakeOther(5, currentBounds, rotatedMode);
+        var currentFrame = new RectD(-1000, 100, 700, 900);
+        windows.Frames[editor] = currentFrame;
+        displays.Others[1] = displays.Others[1] with { Mode = MainMode with { RefreshRate = 30 } };
+
+        await TopologySettler.SettleAsync(env, original, "撤屏", false, null, () => []);
+
+        Assert.Equal(rotatedMode, displays.Others[5].Mode);
+        Assert.Equal(currentBounds, displays.Others[5].Bounds);
+        Assert.Equal(currentFrame, windows.Frames[editor]);
+        Assert.Equal(MainMode, displays.Others[1].Mode);
+        Assert.Equal([1u], displays.ModeWrites);
+        Assert.DoesNotContain(journal, line => line.StartsWith("place ", StringComparison.Ordinal));
+    }
 
     [Fact]
     public async Task BatchRetire_UsesSnapshotBoundsNotShiftedLiveBounds()

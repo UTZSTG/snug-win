@@ -1,6 +1,6 @@
 ## SnugWin v{{VERSION}}
 
-Windows 10/11 上为 **网易 UU远程**、**CrossDesk**、**连连控（AskLink）**、**RustDesk（自建服务器）** 与 **ToDesk** 提供手机、平板与电脑原生级操作体验的伴侣程序。承接 [zephyr4123/snug](https://github.com/zephyr4123/snug)（MIT，`v2.17.0`）的手机/平板「适配远控」画面区域适配、ToDesk 适配、RustDesk 1.5.4+ 日志判在场（#90）、多屏批量撤屏同刻快照保护、触摸模式打开/存储等附属弹窗自动换档（#89）、Windows 适配版 Issue 表单、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、每块屏幕触摸 / 桌面双模式切换、手机 / 平板双档字号放大、App 资源库最近使用排序与置顶、多屏多机型与分辨率实时调节、屏上「屏幕设置 / 两种模式 / 调整字号」子页、电脑屏左边缘 App 资源库、其它显示器相对位置还原、虚拟屏 DPI/无头/UU 唤醒稳定性修复与交互状态机，C# / .NET 10 LTS / WPF + virtual-display-rs。
+Windows 10/11 上为 **网易 UU远程**、**CrossDesk**、**连连控（AskLink）**、**RustDesk（自建服务器）** 与 **ToDesk** 提供手机、平板与电脑原生级操作体验的伴侣程序。承接 [zephyr4123/snug](https://github.com/zephyr4123/snug)（MIT，`v2.17.2`）的手机/平板「适配远控」画面区域适配、ToDesk 适配、RustDesk 1.5.4+ 日志判在场（#90）、多屏批量撤屏同刻快照保护、触摸模式打开/存储等附属弹窗自动换档（#89）、Windows 适配版 Issue 表单、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、每块屏幕触摸 / 桌面双模式切换、手机 / 平板双档字号放大、App 资源库最近使用排序与置顶、多屏多机型与分辨率实时调节、屏上「屏幕设置 / 两种模式 / 调整字号」子页、电脑屏左边缘 App 资源库、其它显示器相对位置还原、虚拟屏 DPI/无头/UU 唤醒稳定性修复与交互状态机，C# / .NET 10 LTS / WPF + virtual-display-rs。
 
 ### 下载
 
@@ -22,13 +22,12 @@ Windows 10/11 上为 **网易 UU远程**、**CrossDesk**、**连连控（AskLink
 
 ### 本版变化 / What’s new
 
-- **铺满整屏**。在手机或平板的「适配远控」中选择，按机型比例显示，不预留工具栏或安全区。使用 UU 时先隐藏工具栏，避免遮挡。默认仍按 UU 画面留边。竖屏最高支持 3:1，自动收窄最高档宽度，保持 2160 × 4320 像素上限。
-- **物理屏手势**。默认关闭，可在手势设置或托盘开启。仅在手势总开关开启且远控已连接时处理 Windows 标为注入的事件，普通本机鼠标直通。断连即停止，重连后恢复。单指滑动滚动，按住半秒再拖动可选字或拖窗口（仅 UU 和非安卓端 CrossDesk 支持，连连控、RustDesk、ToDesk 和安卓端 CrossDesk 不支持）。用鼠标远控时建议关闭。
-- **多屏恢复**。恢复显示器相对位置时保留主屏原点，必要时一并移动新增虚拟屏。若恢复后鼠标无法沿共享边缘到达其他物理屏，则保留系统布局。
+**v1.11.1 · 撤屏面板、旋转尺寸与设置修复**。触摸和桌面模式撤屏前先收起面板；自有虚拟屏旋转后按实际方向识别档位、铺满窗口并容纳弹窗。修复打开分辨率窗口的初始化异常（#13）及「适配远控」下拉框被刷新打断（#14），改善 UU UIA 短暂不可读时的连接判定（#11）。持续不可读仍会在缓存最长 10 秒后过期。感谢 UTZSTG（#13/#14）、xiongying524（#11），以及上游 ariskmliu（#74）、longhaoleo（#97）。物理屏方向来源不明时保留现场，不强制转回；新增路径尚未真机验证。
 
-- **Full screen (铺满整屏)** uses the phone or tablet aspect ratio without toolbar or safe-area margins. Choose it under Fit remote after hiding the UU toolbar to avoid overlap. UU margins remain the default. Portrait ratios up to 3:1 use narrower maximum widths to stay within 2160 × 4320 pixels.
-- **Physical display gestures** are off by default. Enable them in gesture settings or the tray. With the master switch on and a live connection, SnugWin handles Windows-marked injected events and leaves local hardware mouse input alone. Gestures stop on disconnect and resume on reconnect. Swipe to scroll. Hold for half a second before dragging to select text or move windows (UU and non-Android CrossDesk only, unsupported on AskLink, RustDesk, ToDesk and Android CrossDesk). Turn this off for remote mouse use.
-- **Multi-monitor recovery** keeps the primary at the origin and moves newly added virtual displays together with restored displays when needed. Windows keeps its layout if restoring it would break pointer access between physical displays along shared edges.
+**v1.11.1 · Panel retirement, rotated geometry and settings fixes**. Touch and Desktop panels close before display retirement. Owned virtual displays recognize resolution steps, fill windows and fit dialogs in their observed orientation. Fixes resolution-window initialization (#13), Fit remote dropdown refresh (#14), and transient unreadable UU UIA state (#11). Persistently unreadable state still expires after at most 10 seconds of cached data. Thanks to UTZSTG (#13/#14), xiongying524 (#11), and upstream ariskmliu (#74) and longhaoleo (#97). Unattributed physical display rotation is preserved, never forcibly reversed; the new paths have not been tested on hardware.
+
+本机及 CI 构建与单测结果见对应工作流；不代表真机远控或多屏验证。
+Local and CI checks do not establish hardware or remote-client behavior.
 
 {{COMMITS}}
 
@@ -45,12 +44,12 @@ Windows 10/11 上为 **网易 UU远程**、**CrossDesk**、**连连控（AskLink
 - 在 Windows 11 x64 + UU远程 / CrossDesk 实测（连连控、RustDesk 自建服务器与 ToDesk 按上游协议、Windows 日志/进程特征与跨平台逻辑同步适配）；Windows 10 2004+ 理论可用但未逐一验证
 - 依赖 virtual-display-rs 的命名管道 `\\.\pipe\virtualdisplaydriver`
 - 多屏场景支持同时开启最多 4 块虚拟屏（手机 / 平板 / 电脑），各屏独立管理；物理显示器上的同款驱动屏幕受 `OwnedDisplayBook` 隔离保护
-- 一块屏可在「适配远控」中贴合一家远控的画面区域（即时生效），比 2:1 更长的手机竖屏仍有细黑边；换机型比例或远控启动后新增虚拟屏时，按连接认屏的远控（CrossDesk 1.7.8+ / 连连控）需开启「提前准备虚拟屏」或断开后 15 秒内重连（仅低于 1.7.8 的旧版 CrossDesk 保留空闲自动静默重启/手动一键重启兜底），UU远程 / RustDesk / ToDesk 在远控侧切换一次屏幕再切回即可精确对齐点按；桌面模式下系统的打开、存储面板不自动换档（触摸模式会自动换档并在弹窗关闭后切回）；更多参见 [docs/limitations.md](https://github.com/nicocart/snug-win/blob/main/docs/limitations.md)
+- 一块屏可在「适配远控」中贴合一家远控的画面区域（即时生效），竖屏支持至 3:1，默认留边或铺满整屏按所选适配决定；换机型比例或远控启动后新增虚拟屏时，按连接认屏的远控（CrossDesk 1.7.8+ / 连连控）需开启「提前准备虚拟屏」或断开后 15 秒内重连（仅低于 1.7.8 的旧版 CrossDesk 保留空闲自动静默重启/手动一键重启兜底），UU远程 / RustDesk / ToDesk 在远控侧切换一次屏幕再切回即可精确对齐点按；桌面模式下系统的打开、存储面板不自动换档（触摸模式会自动换档并在弹窗关闭后切回）；更多参见 [docs/limitations.md](https://github.com/nicocart/snug-win/blob/main/docs/limitations.md)
 
 ### 致谢与许可
 
-- 上游 macOS 原版：[zephyr4123/snug](https://github.com/zephyr4123/snug)（v2.17.0，致谢上游反馈与修复 mingtian886 #75/#62/#68/#89、willimxp #69、xiaoyouxy #90、Jiangxy02 #91、ShadowCabnient #92）
-- 社区 PR 贡献者：aquafeeel (#6/#8/#10)、wushuai0802 (#7/#9)
+- 上游 macOS 原版：[zephyr4123/snug](https://github.com/zephyr4123/snug)（v2.17.2，致谢上游反馈与修复 mingtian886 #75/#62/#68/#89、willimxp #69、xiaoyouxy #90、Jiangxy02 #91、ShadowCabnient #92）
+- 社区 PR 贡献者：aquafeeel (#6/#8/#10)、wushuai0802 (#7/#9)、UTZSTG (#13/#14)、xiongying524 (#11)；上游 ariskmliu (#74)、longhaoleo (#97)
 - 虚拟显示器驱动：[MolotovCherry/virtual-display-rs](https://github.com/MolotovCherry/virtual-display-rs)（0.3.1）
 - 本项目：MIT License，第三方声明见 [THIRD_PARTY_NOTICES.md](https://github.com/nicocart/snug-win/blob/main/THIRD_PARTY_NOTICES.md)
 

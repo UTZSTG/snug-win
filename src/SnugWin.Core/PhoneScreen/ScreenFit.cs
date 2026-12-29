@@ -235,21 +235,27 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
         return new ScreenFit(ComputeRatio(device, kind, orientation, viewport), orientation, DeviceKind.Tablet, wantedWidth, chosen);
     }
 
-    public SizeD Size(int width) => _nativePixels is { } pixels
-        ? new(pixels.Width / 2, pixels.Height / 2)
-        : new(width, Math.Round(width * Ratio, MidpointRounding.AwayFromZero));
+    public SizeD Size(int width, bool transposed = false)
+    {
+        var size = _nativePixels is { } pixels
+            ? new SizeD(pixels.Width / 2, pixels.Height / 2)
+            : new SizeD(width, Math.Round(width * Ratio, MidpointRounding.AwayFromZero));
+        return transposed ? new(size.Height, size.Width) : size;
+    }
 
     /// <summary>Physical pixels to register: the exact fixed mode, or the adaptive mode at the requested width.</summary>
-    public (int PixelWidth, int PixelHeight) PixelSize(int logicalWidth)
+    public (int PixelWidth, int PixelHeight) PixelSize(int logicalWidth) => PixelSize(logicalWidth, false);
+
+    public (int PixelWidth, int PixelHeight) PixelSize(int logicalWidth, bool transposed)
     {
-        if (_nativePixels is { } pixels) return pixels;
+        if (_nativePixels is { } pixels) return transposed ? (pixels.Height, pixels.Width) : pixels;
         var logical = Size(logicalWidth);
         int multiplier = (Kind == DeviceKind.Computer && (logical.Width * 2 > 3840 || logical.Height * 2 > 2400)) ? 1 : 2;
         int pw = (int)logical.Width * multiplier;
         int ph = (int)logical.Height * multiplier;
         if (pw % 2 != 0) pw++;
         if (ph % 2 != 0) ph++;
-        return (pw, ph);
+        return transposed ? (ph, pw) : (pw, ph);
     }
 
     public int TargetDpiPercent(int logicalWidth)
@@ -285,19 +291,19 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
     /// <paramref name="content"/> and the fixed margins—independent of <paramref name="currentWidth"/>—
     /// so shrinking or dismissing a dialog returns cleanly without oscillating between steps.
     /// </summary>
-    public int WidthHolding(SizeD content, SizeD area, int currentWidth, double scale = 1.0)
+    public int WidthHolding(SizeD content, SizeD area, int currentWidth, double scale = 1.0, bool transposed = false)
     {
         if (_nativePixels.HasValue) return BaseWidth;
         if (scale <= 0) scale = 1.0;
 
-        var from = Size(currentWidth);
+        var from = Size(currentWidth, transposed);
         var fixedMargin = new SizeD(
             from.Width * scale - area.Width,
             from.Height * scale - Math.Round(HomeBarHeight(from) * scale) - area.Height);
 
         foreach (int w in Widths)
         {
-            var screen = Size(w);
+            var screen = Size(w, transposed);
             if (content.Width <= screen.Width * scale - fixedMargin.Width
                 && content.Height <= screen.Height * scale - Math.Round(HomeBarHeight(screen) * scale) - fixedMargin.Height)
             {

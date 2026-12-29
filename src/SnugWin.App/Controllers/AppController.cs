@@ -207,6 +207,7 @@ public sealed class AppController : ILogSink
         _screenshots.Changed += OnScreenshotChanged;
 
         _desks.StateChanged += OnDesksStateChanged;
+        _desks.ClearPanelsAsync = ClearScreenPanelsAsync;
         _desks.TopologyChanging += () => _session.NoteSelfInducedChange(DateTimeOffset.Now);
         _desks.Gone += OnDeskGone;
         _touchHook.CloseWindowRequested += handle => _dispatcher.BeginInvoke(() => _desks.ClosePlaced(handle));
@@ -686,8 +687,9 @@ public sealed class AppController : ILogSink
 
             _copyBubbleWindow ??= new CopySelectionBubbleWindow(this);
             int logicalW = _displays.WidthOf(id) ?? ScreenFit.DesignWidth;
-            double scale = ScreenFit.Scale(wish.Fit.Size(logicalW));
-            double dpiRatio = Math.Max(1.0, bounds.Width / Math.Max(1.0, logicalW));
+            var logicalSize = wish.Fit.Size(logicalW, _displays.IsTransposed(id));
+            double scale = ScreenFit.Scale(logicalSize);
+            double dpiRatio = Math.Max(1.0, bounds.Width / Math.Max(1.0, logicalSize.Width));
             _copyBubbleWindow.ShowAtSelection(selectionEnd, bounds, scale, dpiRatio);
             _touchHook.SetSelectionBubbleHandle(_copyBubbleWindow.Handle);
             return;
@@ -828,6 +830,37 @@ public sealed class AppController : ILogSink
         SyncComputerWindows();
     }
 
+    private async Task ClearScreenPanelsAsync(string screenId)
+    {
+        await _dispatcher.InvokeAsync(() =>
+        {
+            _copyBubbleWindow?.HideBubble();
+            if (_screenHomeWindows.TryGetValue(screenId, out var home))
+            {
+                home.CloseSubPage();
+                home.Hide();
+            }
+            if (_screenHomeBars.TryGetValue(screenId, out var bar)) bar.Hide();
+            if (_computerLibraries.Remove(screenId, out var library))
+            {
+                library.DismissOverlay("screen-retiring");
+                library.Close();
+            }
+            if (_computerTabs.Remove(screenId, out var tab)) tab.Close();
+            if (string.Equals(_screenshotScreenId, screenId, StringComparison.OrdinalIgnoreCase))
+            {
+                _screenshots.Dismiss();
+                _screenshotScreenId = null;
+                HideAndDisposeScreenshotWindows();
+            }
+            _catalog.Release(LibraryOwner.Touch(screenId));
+            _catalog.Release(LibraryOwner.Desktop(screenId));
+            _wantedTouchScreens.Remove(screenId);
+            _lastSyncedScreenStates.Remove(screenId);
+            _lastSyncedScreenBounds.Remove(screenId);
+        }).Task;
+    }
+
     private void SyncComputerWindows()
     {
         bool screensInUse = _session.InEpisode || ManualOverride;
@@ -886,7 +919,10 @@ public sealed class AppController : ILogSink
     {
         int? logicalW = _displays.WidthOf(displayId);
         if (logicalW is > 0)
-            return Math.Clamp(physicalArea.Width / logicalW.Value, 1.0, 3.0);
+        {
+            double width = _displays.FitOf(displayId)!.Size(logicalW.Value, _displays.IsTransposed(displayId)).Width;
+            return Math.Clamp(physicalArea.Width / width, 1.0, 3.0);
+        }
         return 1.0;
     }
 
@@ -941,9 +977,9 @@ public sealed class AppController : ILogSink
 
         var wish = _desks.Wishes.FirstOrDefault(w => string.Equals(w.Id, targetId, StringComparison.OrdinalIgnoreCase));
         int logicalW = _displays.WidthOf(displayId) ?? ScreenFit.DesignWidth;
-        var logicalSize = wish?.Fit.Size(logicalW) ?? new SizeD(logicalW, logicalW);
+        var logicalSize = wish?.Fit.Size(logicalW, _displays.IsTransposed(displayId)) ?? new SizeD(logicalW, logicalW);
         double scale = ScreenFit.Scale(logicalSize);
-        double dpiRatio = Math.Max(1.0, bounds.Width / Math.Max(1.0, logicalW));
+        double dpiRatio = Math.Max(1.0, bounds.Width / Math.Max(1.0, logicalSize.Width));
 
         if (overlay.IsCropping)
         {

@@ -781,6 +781,11 @@ public sealed class PhoneDesk
         await _mode.VacateAsync();
         if (Behavior == ScreenBehavior.Desktop)
             await _core.EvacuateStrayWindowsAsync(_mode.Held);
+
+        // Publish the inactive state before awaiting the UI, so queued refreshes cannot reopen panels.
+        _core.State = _core.State with { ScreenPhase = PhoneScreenPhase.Off, DisplayId = null };
+        if (_env.ClearPanelsAsync is { } clearPanels)
+            await clearPanels(ScreenId);
     }
 
     internal void ClearActiveDisplayAfterRetire() => SetDisplay(null);

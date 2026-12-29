@@ -123,6 +123,7 @@ public static unsafe class DisplayConfigService
         var dm = new Win32.DEVMODE { dmSize = (ushort)Marshal.SizeOf<Win32.DEVMODE>() };
         return Win32.EnumDisplaySettingsExW(name, Win32.ENUM_CURRENT_SETTINGS, ref dm, 0)
             ? new((int)dm.dmPelsWidth, (int)dm.dmPelsHeight, dm.dmDisplayFrequency > 0 ? dm.dmDisplayFrequency : 60, dpi)
+                { Rotation = (int)dm.dmDisplayOrientation * 90 }
             : null;
     }
 
