@@ -377,6 +377,131 @@ public sealed class SessionSamplingTests
         Assert.True(gate.TryBeginWakeAt(42, TimeSpan.FromSeconds(26)));
     }
 
+    [Fact]
+    public void ControllerTableProbe_PreservesCachedControllersOnTransientUnreadable_ButAppliesExplicitDisconnect()
+    {
+        var phone = ControllerTable.FromNames("iPhone");
+        var thirdReadStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thirdReadGate = new TaskCompletionSource<ControllerTable>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int call = 0;
+        double clockSec = 0;
+
+        var probe = new ControllerTableProbe(
+            (_, _) => Interlocked.Increment(ref call) switch
+            {
+                1 => phone,
+                2 => ControllerTable.Unreadable,
+                3 => WaitForGate(thirdReadStarted, thirdReadGate),
+                _ => ControllerTable.Unrecognized
+            },
+            monotonicNow: () => TimeSpan.FromSeconds(Volatile.Read(ref clockSec)),
+            maxAge: TimeSpan.FromSeconds(10),
+            preserveOnTransientUnreadable: true);
+
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(
+                () => ReferenceEquals(probe.PollAt(42, TimeSpan.FromSeconds(0)), phone),
+                TestTimeout));
+
+            Volatile.Write(ref clockSec, 3);
+            Assert.Same(phone, probe.PollAt(42, TimeSpan.FromSeconds(3)));
+
+            Volatile.Write(ref clockSec, 5);
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                probe.PollAt(42, TimeSpan.FromSeconds(5));
+                return thirdReadStarted.Task.IsCompleted;
+            }, TestTimeout));
+
+            Assert.Same(phone, probe.PollAt(42, TimeSpan.FromSeconds(5.5)));
+
+            thirdReadGate.TrySetResult(ControllerTable.Unrecognized);
+            Volatile.Write(ref clockSec, 6);
+            Assert.True(SpinWait.SpinUntil(
+                () => ReferenceEquals(probe.PollAt(42, TimeSpan.FromSeconds(6)), ControllerTable.Unrecognized),
+                TestTimeout));
+        }
+        finally
+        {
+            thirdReadGate.TrySetResult(ControllerTable.Unrecognized);
+        }
+    }
+
+    [Fact]
+    public void ControllerTableProbe_PersistentUnreadableStillExpiresAtMaxAgeAndClearsOnPidLoss()
+    {
+        var phone = ControllerTable.FromNames("iPhone");
+        var thirdReadStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thirdReadGate = new TaskCompletionSource<ControllerTable>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fourthReadStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fourthReadGate = new TaskCompletionSource<ControllerTable>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int call = 0;
+        double clockSec = 0;
+
+        var probe = new ControllerTableProbe(
+            (pid, _) => pid == 99
+                ? phone
+                : Interlocked.Increment(ref call) switch
+                {
+                    1 => phone,
+                    2 => ControllerTable.Unreadable,
+                    3 => WaitForGate(thirdReadStarted, thirdReadGate),
+                    4 => WaitForGate(fourthReadStarted, fourthReadGate),
+                    _ => ControllerTable.Unreadable
+                },
+            monotonicNow: () => TimeSpan.FromSeconds(Volatile.Read(ref clockSec)),
+            maxAge: TimeSpan.FromSeconds(10),
+            preserveOnTransientUnreadable: true);
+
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(
+                () => ReferenceEquals(probe.PollAt(42, TimeSpan.FromSeconds(0)), phone),
+                TestTimeout));
+
+            Volatile.Write(ref clockSec, 3);
+            Assert.Same(phone, probe.PollAt(42, TimeSpan.FromSeconds(3)));
+
+            Volatile.Write(ref clockSec, 5);
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                probe.PollAt(42, TimeSpan.FromSeconds(5));
+                return thirdReadStarted.Task.IsCompleted;
+            }, TestTimeout));
+
+            Assert.Same(phone, probe.PollAt(42, TimeSpan.FromSeconds(5.5)));
+
+            Volatile.Write(ref clockSec, 10.5);
+            thirdReadGate.TrySetResult(ControllerTable.Unreadable);
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                probe.PollAt(42, TimeSpan.FromSeconds(10.5));
+                return fourthReadStarted.Task.IsCompleted;
+            }, TestTimeout));
+
+            Assert.Same(ControllerTable.Unreadable, probe.PollAt(42, TimeSpan.FromSeconds(10.5)));
+
+            fourthReadGate.TrySetResult(ControllerTable.Unreadable);
+            Volatile.Write(ref clockSec, 13);
+            Assert.True(SpinWait.SpinUntil(
+                () => ReferenceEquals(probe.PollAt(99, TimeSpan.FromSeconds(13)), phone),
+                TestTimeout));
+            Assert.Same(ControllerTable.Unreadable, probe.PollAt(null, TimeSpan.FromSeconds(13.5)));
+        }
+        finally
+        {
+            thirdReadGate.TrySetResult(ControllerTable.Unreadable);
+            fourthReadGate.TrySetResult(ControllerTable.Unreadable);
+        }
+    }
+
+    private static ControllerTable WaitForGate(TaskCompletionSource<bool> started, TaskCompletionSource<ControllerTable> gate)
+    {
+        started.TrySetResult(true);
+        return gate.Task.WaitAsync(TestTimeout).GetAwaiter().GetResult();
+    }
+
     private static IReadOnlyList<SessionTransition> Sample(RemoteSession session, StreamLogActivityTracker log,
         double seconds, long bytes, ControllerTable? controllers = null)
     {
