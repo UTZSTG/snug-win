@@ -14,7 +14,7 @@ public partial class ResolutionWindow : Window
     private readonly Action<bool> _themeHandler;
     private ScreenResolution _resolution;
     private int _width;
-    private bool _suppressSlider;
+    private bool _suppressSlider = true; // XAML can raise ValueChanged before _resolution is set.
 
     public ResolutionWindow(AppController controller, string screenId)
     {
@@ -46,7 +46,6 @@ public partial class ResolutionWindow : Window
         _controller.ThemeChanged += _themeHandler;
         Closed += (_, _) => _controller.ThemeChanged -= _themeHandler;
 
-        _suppressSlider = true;
         WidthSlider.Minimum = res.MinWidth;
         WidthSlider.Maximum = res.MaxWidth;
         WidthSlider.SmallChange = ScreenFit.Step;
